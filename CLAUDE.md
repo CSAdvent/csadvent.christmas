@@ -147,7 +147,7 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 
 ## Decisions (don't undo without asking)
 
-- **Readers go straight to the post** (2026-10-26): entry pages redirect everyone but link previews and organizers to the post, counting a click. `/go` and entry pages are crawlable, with `X-Robots-Tag: noindex` (#167).
+- **Readers go straight to the post** (2026-10-26): entry pages redirect everyone but link previews to the post, counting a click. Organizers too, since 2026-12-01: they used to get the page. `/go` and entry pages are crawlable, with `X-Robots-Tag: noindex` (#167).
 - **No analytics** (2026-10-23); the click counts are enough.
 - **Authors' email addresses are kept** (2026-10-25) so they hear about the next season; requests and backup lists are deleted on February 1.
 - **Emails are transactional or optional** (2026-10-25), as above.

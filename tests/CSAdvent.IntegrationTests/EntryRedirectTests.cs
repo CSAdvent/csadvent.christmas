@@ -4,9 +4,10 @@ using Microsoft.EntityFrameworkCore;
 namespace CSAdvent.IntegrationTests;
 
 /// <summary>
-/// Readers go straight to the post (decided 2026-10-26): a revealed entry page's link sends people and crawlers to the author's
-/// post, counted once as a click, while link previews and organizers get the page. Reads the seeded 2025 posts of December 16
-/// and 17 (no other test reads or counts those), never following a redirect to them, and season 2580, which isn't revealed.
+/// Readers go straight to the post (decided 2026-10-26): a revealed entry page's link sends people, organizers included, and
+/// crawlers to the author's post, counted once as a click, while link previews get the page. Reads the seeded 2025 posts of
+/// December 16 and 17 (no other test reads or counts those), never following a redirect to them, and season 2580, which isn't
+/// revealed.
 /// </summary>
 public sealed class EntryRedirectTests(AppHostFixture fixture)
 {
@@ -85,17 +86,19 @@ public sealed class EntryRedirectTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task OrganizersGetThePageUncounted()
+    public async Task OrganizersGoStraightToThePostToo()
     {
+        // Since 2026-12-01: an organizer following a social post's link wants the post, like any reader, and it's a click like
+        // one from the calendar through /go.
         var slot = await FindPostAsync(17, 2);
         using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
         organizer.DefaultRequestHeaders.UserAgent.ParseAdd(Browser);
 
-        var page = await organizer.GetPageAsync("/2025/day/17/2?via=x");
+        var response = await organizer.GetAsync("/2025/day/17/2?via=x", CancellationToken);
 
-        Assert.Contains($">{Encode(slot.PostTitle!)}</h1>", page);
-        Assert.Contains("href=\"go/2025/17/2?via=x\"", page);
-        Assert.Empty(await HitsAsync(slot.Id));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(slot.PostUrl, response.Headers.Location!.OriginalString);
+        Assert.Equal([(EntryHitKind.Click, "x")], await HitsAsync(slot.Id));
     }
 
     [Fact]

@@ -304,8 +304,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-// Readers following an entry page's link go straight to the post, and link previews and organizers get the page. After
-// sign-in, so organizers are known, and ahead of the page.
+// Readers following an entry page's link go straight to the post, organizers included, and link previews get the page.
+// After sign-in, so the test season's testers and organizers are known, and ahead of the page.
 app.UseEntryRedirects();
 
 app.MapStaticAssets();

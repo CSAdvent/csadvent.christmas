@@ -1,7 +1,6 @@
 using System.Globalization;
 using CSAdvent.Web.Components.Pages.Entries;
 using CSAdvent.Web.Data;
-using CSAdvent.Web.SeasonTesting;
 using Microsoft.AspNetCore.Components.Endpoints;
 
 namespace CSAdvent.Web.Entries;
@@ -36,9 +35,11 @@ public static class EntryEndpoints
     /// Readers go straight to the post (decided 2026-10-26). An entry page's address is still the link we publish, because
     /// link previews read the page for our card, but anyone else following it to a revealed post gets the same counted
     /// redirect as <c>/go</c>, not a page in between: people, and crawlers too, so they never see what readers don't and follow
-    /// through to the author's post. Link previews (<see cref="EntryTraffic.LinkPreviewAgents"/>) and organizers get the page.
-    /// It runs ahead of the page, once sign-in has, and leaves everything else to it: the page before the reveal, a spot
-    /// without a post (a 404), and the test season for anyone who can't see it (a 404 too).
+    /// through to the author's post. Only link previews (<see cref="EntryTraffic.LinkPreviewAgents"/>) get the page: organizers
+    /// go to the post like everyone else (2026-12-01), since one following a social post's link wants the post too.
+    /// It runs ahead of the page, once sign-in has (so the test season's testers and organizers are known), and leaves
+    /// everything else to it: the page before the reveal, a spot without a post (a 404), and the test season for anyone who
+    /// can't see it (a 404 too).
     /// </summary>
     public static WebApplication UseEntryRedirects(this WebApplication app)
     {
@@ -63,7 +64,6 @@ public static class EntryEndpoints
         if (context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type != typeof(EntryPage)
             || !(HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
             || EntryTraffic.IsLinkPreview(request)
-            || context.RequestServices.GetRequiredService<SeasonAccess>().IsOrganizer
             || SpotOf(request.RouteValues) is not { } spot)
         {
             return null;
