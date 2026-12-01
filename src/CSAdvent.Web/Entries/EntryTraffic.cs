@@ -19,7 +19,7 @@ public static class EntryVia
 
 /// <summary>
 /// Which requests count as a person visiting: not link-preview fetchers, crawlers, scripts or prefetches. And which are link
-/// previews, the only visitors (with the organizers) who get an entry's page rather than going straight to the post.
+/// previews, the only visitors who get an entry's page rather than going straight to the post.
 /// </summary>
 public static class EntryTraffic
 {

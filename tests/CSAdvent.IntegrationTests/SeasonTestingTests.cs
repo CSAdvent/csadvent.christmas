@@ -53,12 +53,14 @@ public sealed partial class SeasonTestingTests(AppHostFixture fixture)
             await db.SaveChangesAsync(CancellationToken);
         }
 
-        // Testers following its link go straight to the post, like readers, and organizers get its page. Nobody else finds it,
-        // link previews included.
-        var followed = await tester.GetAsync($"/{TestYear}/day/3/1", CancellationToken);
-        Assert.Equal(HttpStatusCode.Redirect, followed.StatusCode);
-        Assert.Equal("https://example.com/testing-in-production", followed.Headers.Location!.OriginalString);
-        Assert.Contains("Testing in production", await organizer.GetStringAsync($"/{TestYear}/day/3/1", CancellationToken));
+        // Testers and organizers following its link go straight to the post, like readers. Nobody else finds it, link previews
+        // included.
+        foreach (var insider in new[] { tester, organizer })
+        {
+            var followed = await insider.GetAsync($"/{TestYear}/day/3/1", CancellationToken);
+            Assert.Equal(HttpStatusCode.Redirect, followed.StatusCode);
+            Assert.Equal("https://example.com/testing-in-production", followed.Headers.Location!.OriginalString);
+        }
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/{TestYear}/day/3/1", CancellationToken)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/{TestYear}/day/3/1", CancellationToken)).StatusCode);
         using (var preview = fixture.CreateLinkPreview())

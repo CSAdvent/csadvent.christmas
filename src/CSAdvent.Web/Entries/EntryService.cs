@@ -32,7 +32,7 @@ public sealed record AdjacentEntry(int Day, int Part, string PostTitle, string A
 
 /// <summary>
 /// An entry's page. Before its reveal it carries nothing about the post or its author (#5), only when it's revealed. Once
-/// it's revealed, only link previews and organizers see it: everyone else goes straight to the post (<see cref="EntryEndpoints"/>).
+/// it's revealed, only link previews see it: everyone else, organizers included, goes straight to the post (<see cref="EntryEndpoints"/>).
 /// </summary>
 /// <param name="IsInArchive">Whether the season's last day is revealed, so its calendar is in the archive.</param>
 public sealed record EntryView(

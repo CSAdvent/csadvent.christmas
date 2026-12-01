@@ -5,8 +5,8 @@
 @inject EntryService Entries
 @inject NavigationManager Navigation
 
-@* Once the post is revealed, only link previews (for its card) and organizers get this page: everyone else following its link
-   goes straight to the post, counted as a click (EntryEndpoints.UseEntryRedirects). *@
+@* Once the post is revealed, only link previews (for its card) get this page: everyone else following its link, organizers
+   included, goes straight to the post, counted as a click (EntryEndpoints.UseEntryRedirects). *@
 @if (_entry is { IsRevealed: true } entry)
 {
     <PageTitle>@entry.PostTitle · C# Advent @entry.Year</PageTitle>
@@ -141,7 +141,7 @@ else if (_entry is { } upcoming)
     /// <summary>A click keeps the tag the visit arrived with, so it's credited to the same platform.</summary>
     private string ClickVia => EntryVia.Normalize(Via) ?? "site";
 
-    // Nothing is counted here: link previews and organizers aren't readers, and readers never get the page once it's revealed.
+    // Nothing is counted here: link previews aren't readers, and readers never get the page once it's revealed.
     protected override async Task OnInitializedAsync()
     {
         _entry = await Entries.GetAsync(Year, Day, Part);
