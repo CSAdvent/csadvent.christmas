@@ -38,14 +38,10 @@ updates:
     commit-message:
       prefix: build
       include: scope
-    # EF Core (and the EF Core packages pinned to it) stays on 11.0 RC3 with Npgsql until Npgsql's EF Core provider 11.0.0
-    # ships, since its RC pins EF Core to exactly that version (#55). Move them together, then remove these.
     ignore:
-      - dependency-name: 'Microsoft.EntityFrameworkCore*'
-      - dependency-name: 'Microsoft.AspNetCore.DataProtection.EntityFrameworkCore'
-      - dependency-name: 'Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore'
+      # Pinned twice, in dotnet-tools.json and in AppHost.cs's WithToolVersion, which Dependabot can't see: update the two
+      # together, by hand (CLAUDE.md's Gotchas).
       - dependency-name: 'dotnet-ef'
-      - dependency-name: 'Npgsql*'
       # Kept at bUnit's version (CLAUDE.md's Gotchas): update the two together, by hand.
       - dependency-name: 'AngleSharp'
     groups:

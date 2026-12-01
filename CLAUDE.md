@@ -157,7 +157,7 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 ## Gotchas
 
 - **AngleSharp is pinned to exactly bUnit's version** (1.10.1 for bUnit 2.15.2): bUnit wraps AngleSharp's element interfaces, so an AngleSharp that adds to them breaks bUnit's `Find`. Update them together, by hand (Dependabot ignores AngleSharp).
-- **EF Core 11 with Aspire 13.6:** `Npgsql.EntityFrameworkCore.PostgreSQL` 11.x is referenced directly (Aspire's package has no `net11.0` build). `dotnet-ef` is pinned twice (`dotnet-tools.json` and `WithToolVersion` in `AppHost.cs`); update both.
+- **EF Core 11 with Aspire 13.6:** `Npgsql.EntityFrameworkCore.PostgreSQL` 11.x is referenced directly (Aspire's package has no `net11.0` build). `dotnet-ef` is pinned twice (`dotnet-tools.json` and `WithToolVersion` in `AppHost.cs`); update both, by hand (Dependabot ignores `dotnet-ef`, since it can't see `AppHost.cs`).
 - **`dotnet ef migrations remove` needs a database**: use **Remove Migration** on the `migrations` resource, or delete the two files and restore `AdventDbContextModelSnapshot.cs` from git. EF Core 11 refuses `database update` with no migrations, hence the empty `InitialCreate`.
 - **User secrets are shared with the tests:** if local Postgres rejects its password, delete the `*-postgres-data` Docker volume.
 - **Don't call `CreateResourceBuilder(web).WithEnvironment(...)` in the test fixture**: the web app then runs as Production. Put test-only settings in the AppHost's `isTesting` branch, and keep that branch when changing resources.
@@ -165,4 +165,3 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 - **Blazor's form binding sets a list property to null** when none of its fields were posted; turn null into an empty list in the setter.
 - **`.gitignore` ignores `/Backup*/` at the root only**; if new files vanish from `git status`, try `git check-ignore -v <path>`.
 - **A new .NET runtime** (`global.json`'s SDK) needs the migrations job's base image tag and digest in `AppHost.cs` updated with it.
-- **EF Core and Npgsql are on 11.0 RC3** until `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0 ships (#55): its RC pins EF Core to exactly `11.0.0-rc.3`. Then move EF Core (with the two EF Core packages pinned to it), Npgsql and `dotnet-ef` (both places) to 11.0.x together, and drop them from Dependabot's `ignore`.
