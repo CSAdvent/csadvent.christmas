@@ -299,11 +299,12 @@ else
 
 // Applies EF Core migrations, and seeds the 2017-2025 history, before the web app starts. Locally that's `dotnet ef`; in
 // production a migration bundle runs as a manually triggered Container Apps job, which the deploy starts and waits for
-// before it updates the web app (MigrateFirst, below). Keep the tool version in step with dotnet-tools.json.
+// before it updates the web app (MigrateFirst, below). Keep the tool version in step with dotnet-tools.json: Dependabot
+// can't see this one, so it ignores dotnet-ef, and both are updated by hand.
 var migrations = web.AddEFMigrations(
         "migrations",
         "CSAdvent.Web.Data.AdventDbContext",
-        configureToolResource: tool => tool.WithToolVersion("11.0.0-rc.3.26522.148"))
+        configureToolResource: tool => tool.WithToolVersion("11.0.0"))
     .WithMigrationOutputDirectory("Data/Migrations")
     .WithMigrationNamespace("CSAdvent.Web.Data.Migrations")
     .WithReference(database)

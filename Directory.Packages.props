@@ -14,13 +14,13 @@
   </ItemGroup>
   <ItemGroup Label="Data">
     <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.6.5" />
-    <!-- EF Core 11.0 RC3 until Npgsql's 11.0.0 ships: Npgsql's RC pins EF Core to exactly this version (#55). Move these four
-         and dotnet-ef (dotnet-tools.json, and WithToolVersion in AppHost.cs) together. -->
-    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0-rc.3.26522.148" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0-rc.3.26522.148" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0-rc.3" />
+    <!-- EF Core and the EF Core packages pinned to it move together, which Dependabot's one group does. dotnet-ef
+         (dotnet-tools.json, and WithToolVersion in AppHost.cs) is updated by hand. -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <!-- Pinned (transitively, through Aspire.Npgsql.EntityFrameworkCore.PostgreSQL) so the EF Core health check matches EF Core 11 -->
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0-rc.3.26522.148" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup Label="Web">
     <!-- HTML parsing for the blurb check: reading the opening of an author's post. Kept at exactly bUnit's version: central
