@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Text;
 using CSAdvent.Web.Content;
 
 namespace CSAdvent.Web.DeadLinks;
@@ -11,7 +12,10 @@ public enum LinkOutcome
     /// <summary>The page loaded.</summary>
     Loaded,
 
-    /// <summary>It's not there: a 404 or 410, a site whose address doesn't exist any more, a site that's down, or a redirect home.</summary>
+    /// <summary>
+    /// It's not there: a 404 or 410, a site whose address doesn't exist any more, a site that's down, a redirect home, or a
+    /// domain that's parked or for sale.
+    /// </summary>
     Failed,
 
     /// <summary>The site turned the check away (403, 429 and the like), so there's no telling.</summary>
@@ -54,15 +58,22 @@ public static class LinkProbes
 
     /// <summary>
     /// What a response means. A 404 or 410 is gone, and so is a post that now redirects to its site's home page, which is what
-    /// many blogs do with posts they've removed. Other refusals (401, 403, 429, 999, a bot wall) say nothing about the post,
-    /// and a 5xx or a redirect that never ends is the site being down. Nothing from an <see cref="UntrustedHosts"/> site is a
-    /// failure.
+    /// many blogs do with posts they've removed, or to another site's (a spam site's, say). A page that loads is gone too if
+    /// it's on a site selling the domain, or its start (<paramref name="page"/>) shows the domain is parked
+    /// (<see cref="LandingPages"/>). Other refusals (401, 403, 429, 999, a bot wall) say nothing about the post, and a 5xx or a
+    /// redirect that never ends is the site being down. Nothing from an <see cref="UntrustedHosts"/> site is a failure.
     /// </summary>
-    public static LinkProbe FromResponse(int status, string? reason, Uri requested, Uri final)
+    /// <param name="final">Where readers land: after any redirects, a page's own included (<see cref="LandingPages.FindRedirect"/>).</param>
+    /// <param name="page">The start of the page they land on, if it loaded and was read.</param>
+    public static LinkProbe FromResponse(int status, string? reason, Uri requested, Uri final, string? page = null)
     {
         var answered = $"{status} {reason}".Trim();
         return Trusting(requested, status switch
         {
+            >= 200 and < 300 when LandingPages.IsDomainSeller(final) && !LandingPages.IsDomainSeller(requested) =>
+                LinkProbe.Failed($"It now goes to {final.Host}, which sells domains, so {requested.Host} is for sale or has been sold."),
+            >= 200 and < 300 when page is not null && LandingPages.FindParking(page) is { } provider =>
+                LinkProbe.Failed($"{requested.Host} is parked: it shows {provider}'s parking page instead of the post."),
             >= 200 and < 300 when IsRedirectHome(requested, final) => LinkProbe.Failed($"It now redirects to the home page of {final.Host}."),
             >= 200 and < 300 => LinkProbe.Loaded(),
             404 or 410 => LinkProbe.Failed($"The page answered {answered}."),
@@ -103,15 +114,20 @@ public static class LinkProbes
             ? LinkProbe.Refused($"{requested.Host} doesn't answer checks like ours reliably, so there's no telling. {probe.Detail}")
             : probe;
 
-    /// <summary>A post that now lands on its site's home page (or another site's), rather than on a page of its own.</summary>
+    /// <summary>
+    /// A post that now lands on its site's home page, or another site's, rather than on a page of its own. On another site, the
+    /// home page with a query (a referral code, say) is still the home page; on the post's own site it isn't, since
+    /// <c>/?p=123</c> is a WordPress post.
+    /// </summary>
     public static bool IsRedirectHome(Uri requested, Uri final) =>
-        IsHome(final) && !IsHome(requested);
+        !IsHome(requested) && (IsHome(final) || (final.AbsolutePath is "" or "/" && HostOf(final) != HostOf(requested)));
 
     /// <summary>The site a post is on, for spacing out checks: its host, without <c>www.</c>.</summary>
     public static string HostOf(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            ? (uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host).ToLowerInvariant()
-            : url;
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) ? HostOf(uri) : url;
+
+    private static string HostOf(Uri url) =>
+        (url.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? url.Host[4..] : url.Host).ToLowerInvariant();
 
     private static bool IsHome(Uri url) => url.AbsolutePath is "" or "/" && url.Query.Length <= 1;
 
@@ -126,11 +142,18 @@ public static class LinkProbes
 /// <summary>
 /// Checks posts on the web with a client of its own, like the blurb check's post fetcher: authors typed these addresses, so it
 /// only connects to public addresses (<see cref="PublicAddresses"/>, checked on every redirect too), gives up after 20
-/// seconds, and has no factory retries (the post is checked again another day). It asks for the page and reads only the
-/// answer's status, never the page itself.
+/// seconds, and has no factory retries (the post is checked again another day). Of a web page that loads, it reads only the
+/// start (<see cref="LandingPages.MaxBytes"/>, within <see cref="ReadLimit"/>) to tell a parked domain from the post, and
+/// follows a tiny page that only sends readers on (up to <see cref="MaxPageRedirects"/>), such as GoDaddy's, to where they land.
 /// </summary>
 public sealed partial class WebLinkProber(HttpClient http, ILogger<WebLinkProber> logger) : ILinkProber
 {
+    /// <summary>The most pages that only send readers on (<see cref="LandingPages.FindRedirect"/>) followed after the post's own.</summary>
+    public const int MaxPageRedirects = 2;
+
+    /// <summary>How long reading the start of a page can take. Past it, the page counts by its status alone.</summary>
+    public TimeSpan ReadLimit { get; init; } = TimeSpan.FromSeconds(10);
+
     public static HttpClient CreateClient()
     {
         var http = new HttpClient(PublicAddresses.CreateHandler()) { Timeout = TimeSpan.FromSeconds(20) };
@@ -143,9 +166,21 @@ public sealed partial class WebLinkProber(HttpClient http, ILogger<WebLinkProber
     {
         try
         {
-            // Only the headers: the body is never read, and disposing the response drops the connection's download.
-            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            return LinkProbes.FromResponse((int)response.StatusCode, response.ReasonPhrase, url, response.RequestMessage?.RequestUri ?? url);
+            var address = url;
+            for (var redirects = 0; ; redirects++)
+            {
+                // Only the start of the page is read, and disposing the response drops the rest of the download.
+                using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                var final = response.RequestMessage?.RequestUri ?? address;
+                var page = await ReadStartAsync(response, final, cancellationToken);
+                if (redirects < MaxPageRedirects && page is not null && LandingPages.FindRedirect(page, final) is { } next)
+                {
+                    address = next;
+                    continue;
+                }
+
+                return LinkProbes.FromResponse((int)response.StatusCode, response.ReasonPhrase, url, final, page);
+            }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or IOException && !cancellationToken.IsCancellationRequested)
         {
@@ -154,8 +189,45 @@ public sealed partial class WebLinkProber(HttpClient http, ILogger<WebLinkProber
         }
     }
 
+    /// <summary>
+    /// The start of a web page that loaded (<see cref="LandingPages.MaxBytes"/>), or null for anything else: an error, a file
+    /// that isn't a web page, or a page that couldn't be read within <see cref="ReadLimit"/>.
+    /// </summary>
+    private async Task<string?> ReadStartAsync(HttpResponseMessage response, Uri final, CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode
+            || response.Content.Headers.ContentType?.MediaType is { } type && !type.Contains("html", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ReadLimit);
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(limit.Token);
+            var buffer = new byte[LandingPages.MaxBytes];
+            var length = 0;
+            int read;
+            while (length < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(length), limit.Token)) > 0)
+            {
+                length += read;
+            }
+
+            return Encoding.UTF8.GetString(buffer, 0, length);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or IOException or HttpRequestException && !cancellationToken.IsCancellationRequested)
+        {
+            LogNotRead(exception, final.Host);
+            return null;
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "The dead-link check couldn't reach {Host}.")]
     private partial void LogNotReached(Exception exception, string host);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The dead-link check couldn't read the page at {Host}, so it counts by its status alone.")]
+    private partial void LogNotRead(Exception exception, string host);
 }
 
 /// <summary>
@@ -167,12 +239,18 @@ public sealed partial class WebLinkProber(HttpClient http, ILogger<WebLinkProber
 /// <item><c>/refused…</c> is turned away (403).</item>
 /// <item><c>/down…</c> can't be reached.</item>
 /// <item><c>/home…</c> redirects to the site's home page.</item>
+/// <item><c>/parked…</c> sends readers to GoDaddy's parking page, like a parked domain.</item>
+/// <item><c>/sold…</c> redirects to a site selling the domain.</item>
 /// <item>Anything else (<c>/gone</c>, <c>/gone-archived</c>…) is a 404.</item>
 /// </list>
 /// </summary>
 public sealed class SampleLinkProber : ILinkProber
 {
     public const string Host = "links.csadvent.test";
+
+    /// <summary>The start of GoDaddy's parking page, where a parked domain's every address sends readers.</summary>
+    public const string ParkingPage =
+        """<!doctype html><html lang="en"><head><script defer="defer" src="https://img1.wsimg.com/parking-lander/static/js/main.js"></script></head><body><div id="root"></div></body></html>""";
 
     public static bool IsSample(Uri url) =>
         url.Host.Equals(Host, StringComparison.OrdinalIgnoreCase) || url.Host.EndsWith($".{Host}", StringComparison.OrdinalIgnoreCase);
@@ -191,6 +269,9 @@ public sealed class SampleLinkProber : ILinkProber
             _ when segment.StartsWith("refused", StringComparison.Ordinal) => LinkProbes.FromResponse(403, "Forbidden", url, url),
             _ when segment.StartsWith("down", StringComparison.Ordinal) => LinkProbes.FromException(new HttpRequestException("Connection refused"), url),
             _ when segment.StartsWith("home", StringComparison.Ordinal) => LinkProbes.FromResponse(200, "OK", url, new Uri(url, "/")),
+            _ when segment.StartsWith("parked", StringComparison.Ordinal) => LinkProbes.FromResponse(200, "OK", url, new Uri(url, "/lander"), ParkingPage),
+            _ when segment.StartsWith("sold", StringComparison.Ordinal) =>
+                LinkProbes.FromResponse(200, "OK", url, new Uri($"https://www.hugedomains.com/domain_profile.cfm?d={url.Host}"), "<!doctype html><html></html>"),
             _ => LinkProbes.FromResponse((int)HttpStatusCode.NotFound, "Not Found", url, url),
         });
     }
