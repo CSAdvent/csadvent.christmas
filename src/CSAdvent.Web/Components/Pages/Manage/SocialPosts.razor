@@ -28,7 +28,9 @@
     <PastSeasonNotice Year="day.Year" />
     <p class="mt-2 max-w-3xl text-slate-600">
         One post per entry on each platform, with the same content everywhere. Copy each one (or open the composer where
-        there is one), post it, then mark it posted. Links go to the entry's page, tagged with the platform.
+        there is one), post it, then mark it posted. Links go to the entry's page, tagged with the platform. Platforms that
+        can post automatically also have <strong>Post now</strong>, for an entry that wasn't posted on its day, such as one
+        added after it. Anything posted after its day opens by thanking the author for filling in a missing post.
     </p>
 
     @if (ErrorMessage is { } error)
@@ -82,7 +84,8 @@
                     // Its buttons come back to it, not to the top of the page (#170).
                     var back = $"{DayLink(day.Year, day.Day)}#{id}-card";
                     var posted = entry.Posted.GetValueOrDefault(platform.Platform);
-                    var automatic = _platforms.Single(p => p.Platform == platform.Platform).IsAutomatic && day.Year != Season.TestYear;
+                    var posting = _platforms.Single(p => p.Platform == platform.Platform);
+                    var automatic = posting.IsAutomatic && day.Year != Season.TestYear;
                     var byAutomation = posted?.MarkedBy == SocialPostingService.Automation;
                     <article id="@($"{id}-card")" class="flex min-w-0 scroll-mt-4 flex-col rounded-xl p-4 ring-1 @(posted?.Status switch { SocialPostStatus.Posted => "bg-green-50 ring-green-200", SocialPostStatus.Unconfirmed => "bg-amber-50 ring-amber-200", _ => "bg-white ring-slate-200" })">
                         <header class="flex items-center justify-between gap-2">
@@ -183,7 +186,17 @@
                                 }
                                 else if (automatic)
                                 {
-                                    <p class="mb-2 text-sm text-slate-600">@(entry.CanAnnounce ? AutomaticNote(day, entry.Part) : "Waiting for its blurb check before it's posted automatically. Or post it by hand and mark it below.")</p>
+                                    <p class="mb-2 text-sm text-slate-600">@(entry.CanAnnounce ? AutomaticNote(day, entry.Part) : BlurbNote(day))</p>
+                                }
+                                @if (posted is null && SocialPostingService.CanPostNow(day, entry, posting))
+                                {
+                                    <form method="post" action="manage/social/post" class="mb-3">
+                                        <AntiforgeryToken />
+                                        <input type="hidden" name="SlotId" value="@entry.SlotId" />
+                                        <input type="hidden" name="Platform" value="@platform.Platform" />
+                                        <input type="hidden" name="ReturnUrl" value="@back" />
+                                        <button type="submit" class="rounded-lg bg-white px-3 py-1.5 font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50">Post now@(posting.IsDryRun ? " (dry run)" : "")</button>
+                                    </form>
                                 }
                                 <form method="post" action="manage/social/mark" class="flex flex-wrap items-center gap-2 text-sm">
                                     <AntiforgeryToken />
@@ -244,6 +257,9 @@ else if (_loaded)
         "retry-failed" => "Retrying didn't work. The post shows the platform's error.",
         "retry-unconfirmed" => "The platform never said whether the retry went out. Look for it on the account before trying again.",
         "test-failed" => "The test post didn't go out. The platform's error is next to it, under How each platform is posted.",
+        "cannot-post" => "That can't be posted from here: it has to be revealed, not posted there yet, on a platform that can post automatically, and its blurb check has to pass (or be let through).",
+        "post-failed" => "It didn't go out. The post shows the platform's error.",
+        "post-unconfirmed" => "The platform never said whether it went out. Look for it on the account before trying again.",
         _ => null,
     };
 
@@ -271,7 +287,7 @@ else if (_loaded)
         var date = Schedule.GetDate(day.Year, day.Day);
         if (Schedule.Today > date)
         {
-            return "Its day has passed, so it isn't posted automatically. Post it by hand if it should still go out.";
+            return "Its day has passed, so it isn't posted automatically. If it should still go out, post it now, or post it by hand and mark it below.";
         }
 
         var due = Schedule.Today == date && TimeOnly.FromDateTime(Schedule.ToLocalTime(Clock.GetUtcNow()).DateTime) >= Posting.Value.TimeFor(part);
@@ -279,6 +295,12 @@ else if (_loaded)
             ? "Posts automatically within a few minutes. Or post it by hand and mark it below."
             : $"Posts automatically at {Time(part)} Eastern on December {day.Day}. Or post it by hand and mark it below.";
     }
+
+    /// <summary>For a post whose blurb check hasn't passed. Checks stop when its day is over, so a late one is checked by hand.</summary>
+    private string BlurbNote(AnnouncementDay day) =>
+        Schedule.Today > Schedule.GetDate(day.Year, day.Day)
+            ? "Its day has passed, so its blurb isn't checked automatically. Check it or decide (above), then post it now, or post it by hand and mark it below."
+            : "Waiting for its blurb check before it's posted automatically. Or post it by hand and mark it below.";
 
     /// <summary>"10 AM", or "2:30 PM".</summary>
     private string Time(int part) =>

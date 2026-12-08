@@ -206,6 +206,52 @@ public sealed class AnnouncementTests
     }
 
     [Fact]
+    public void ALateAnnouncementThanksTheAuthorForFillingInAMissingPost()
+    {
+        var late = Entry() with { IsLate = true };
+        const string body = "C# Advent 2026, December 6, part 2: “Pattern matching all the way down” by Ada Lovelace\n\n";
+
+        // Where the platform makes a mention of their account, the thanks mentions it, and their name isn't followed by it again.
+        var bluesky = AnnouncementFormatter.Format(late, SocialPlatform.Bluesky, Ours);
+        Assert.StartsWith($"A little time travel, thanks to @ada.bsky.social for filling in a missing post!\n\n{body}", bluesky.Text);
+        Assert.Equal(
+            ["ada.bsky.social", bluesky.Link, "csharp", "dotnet", "csadvent"],
+            BlueskyPublisher.Facets(bluesky.Text, bluesky.Link, bluesky.Mention).Select(f => f.Value));
+        Assert.StartsWith($"A little time travel, thanks to @ada@hachyderm.io for filling in a missing post!\n\n{body}", AnnouncementFormatter.Format(late, SocialPlatform.Mastodon, Ours).Text);
+        Assert.StartsWith($"A little time travel, thanks to @AdaCodes for filling in a missing post!\n\n{body}", AnnouncementFormatter.Format(late, SocialPlatform.X, Ours).Text);
+
+        // Elsewhere, and for authors without an account there, it names them.
+        Assert.StartsWith($"A little time travel, thanks to Ada Lovelace for filling in a missing post!\n\n{body}", AnnouncementFormatter.Format(late, SocialPlatform.Facebook, Ours).Text);
+        Assert.StartsWith($"A little time travel, thanks to Ada Lovelace for filling in a missing post!\n\n{body}", AnnouncementFormatter.Format(late, SocialPlatform.LinkedIn, Ours).Text);
+        Assert.StartsWith(
+            $"A little time travel, thanks to Ada Lovelace for filling in a missing post!\n\n{body}",
+            AnnouncementFormatter.Format(Entry(accounts: AuthorAccounts.None) with { IsLate = true }, SocialPlatform.Bluesky, Ours).Text);
+
+        // A Reddit post is only a title, with no room for it.
+        Assert.Equal(AnnouncementFormatter.Format(Entry(), SocialPlatform.Reddit, Ours).Text, AnnouncementFormatter.Format(late, SocialPlatform.Reddit, Ours).Text);
+
+        // It isn't late until its day is over.
+        Assert.DoesNotContain("time travel", AnnouncementFormatter.Format(Entry(), SocialPlatform.Bluesky, Ours).Text);
+    }
+
+    [Fact]
+    public void ALateAnnouncementStillFitsEachLimit()
+    {
+        var title = string.Join(' ', Enumerable.Repeat("source generators and interceptors", 20));
+
+        foreach (var platform in Enum.GetValues<SocialPlatform>())
+        {
+            var formatted = AnnouncementFormatter.Format(Entry(title) with { IsLate = true, Summary = "Switch expressions, list patterns and more." }, platform, Ours);
+
+            Assert.True(formatted.Limit is null || formatted.Length <= formatted.Limit, $"{platform} is {formatted.Length} long.");
+            if (platform is not SocialPlatform.Reddit)
+            {
+                Assert.StartsWith("A little time travel, thanks to ", formatted.Text);
+            }
+        }
+    }
+
+    [Fact]
     public void ThePostsSummaryGoesInBeforeTheLink()
     {
         var announcement = Entry() with { Summary = "Switch expressions, list patterns and more." };
@@ -272,9 +318,10 @@ public sealed class AnnouncementTests
             Summary = "More at evil.example",
         };
 
-        foreach (var platform in Enum.GetValues<SocialPlatform>())
+        // Late ones too, whose thanks names the author where it doesn't mention their account.
+        foreach (var (platform, late) in Enum.GetValues<SocialPlatform>().SelectMany(p => new[] { (p, false), (p, true) }))
         {
-            var formatted = AnnouncementFormatter.Format(announcement, platform, Ours);
+            var formatted = AnnouncementFormatter.Format(announcement with { IsLate = late }, platform, Ours);
 
             // Readers see the words as they were...
             Assert.Contains("Free licenses at scam.example https://scam.example @someone #giveaway", formatted.Text.Replace("\u2060", ""));

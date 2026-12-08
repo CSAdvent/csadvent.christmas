@@ -64,6 +64,19 @@ public static class SocialEndpoints
             return Results.LocalRedirect(Back(form.ReturnUrl, null));
         });
 
+        // Post now: an entry never posted on a platform, such as one added after its day, which automatic posting never posts.
+        group.MapPost("/post", async ([FromForm] SocialMarkForm form, SocialPostingService posting, TimeProvider timeProvider, CancellationToken cancellationToken) =>
+        {
+            var outcome = await posting.PostNowAsync(form.SlotId, form.Platform, timeProvider.GetUtcNow(), cancellationToken);
+            return Results.LocalRedirect(Back(form.ReturnUrl, outcome switch
+            {
+                null => "cannot-post",
+                PostOutcome.Failed => "post-failed",
+                PostOutcome.Unconfirmed => "post-unconfirmed",
+                _ => null,
+            }));
+        });
+
         // Automatic posting (#61): retry a failed or unconfirmed post now, change a platform's mode, or check its credentials.
         group.MapPost("/retry", async ([FromForm] SocialMarkForm form, SocialPostingService posting, TimeProvider timeProvider, CancellationToken cancellationToken) =>
         {

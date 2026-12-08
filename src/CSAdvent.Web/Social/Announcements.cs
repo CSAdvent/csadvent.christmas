@@ -24,6 +24,12 @@ public sealed record Announcement(int Year, int Day, int Part, int SlotsPerDay, 
     /// <summary>The post in one line, if its author gave one (#208). It goes in only where it fits with the whole title.</summary>
     public string? Summary { get; init; }
 
+    /// <summary>
+    /// It goes out after its day is over, such as an entry added for a day that had passed, which only an organizer's Post now
+    /// or a post by hand announces. It opens by thanking the author for filling in a missing post (<see cref="AnnouncementFormatter.TimeTravel"/>).
+    /// </summary>
+    public bool IsLate { get; init; }
+
     /// <summary>For example "C# Advent 2026, December 6, part 2".</summary>
     public string When => Label ?? (SlotsPerDay > 1 ? $"C# Advent {Year}, December {Day}, part {Part}" : $"C# Advent {Year}, December {Day}");
 
@@ -99,21 +105,21 @@ public static partial class AnnouncementFormatter
         return platform switch
         {
             SocialPlatform.Bluesky => Fit(announcement, BlueskyLimit, Graphemes, (title, summary) =>
-                Compose(announcement.When, title, announcement.Author, Mention(announcement.Accounts.Bluesky), summary, link, Hashtags),
+                Compose(announcement, title, Mention(announcement.Accounts.Bluesky), summary, link, Hashtags),
                 text => (platform, link, null, $"https://bsky.app/intent/compose?text={Uri.EscapeDataString(text)}")) with { Mention = announcement.Accounts.Bluesky },
             SocialPlatform.Mastodon => Fit(announcement, MastodonLimit, MastodonLength, (title, summary) =>
-                Compose(announcement.When, title, announcement.Author, announcement.Accounts.Mastodon, summary, link, Hashtags),
+                Compose(announcement, title, announcement.Accounts.Mastodon, summary, link, Hashtags),
                 text => (platform, link, null, mastodonInstance is null ? null : $"https://{mastodonInstance}/share?text={Uri.EscapeDataString(text)}")),
             SocialPlatform.LinkedIn => Fit(announcement, LinkedInLimit, text => text.Length, (title, summary) =>
-                Compose(announcement.When, title, announcement.Author, null, summary, link, Hashtags),
+                Compose(announcement, title, null, summary, link, Hashtags),
                 text => (platform, link, Hint(announcement.Accounts.LinkedIn), LinkedInComposer(text))),
             SocialPlatform.Facebook => Fit(announcement, null, text => text.Length, (title, summary) =>
-                Compose(announcement.When, title, announcement.Author, null, summary, link, "#csharp #csadvent"),
+                Compose(announcement, title, null, summary, link, "#csharp #csadvent"),
                 _ => (platform, link, Hint(announcement.Accounts.Facebook), null)),
             SocialPlatform.X => Fit(announcement, XLimit, XLength, (title, summary) =>
-                Compose(announcement.When, title, announcement.Author, Mention(announcement.Accounts.X), summary, link, Hashtags),
+                Compose(announcement, title, Mention(announcement.Accounts.X), summary, link, Hashtags),
                 text => (platform, link, null, XComposer(text))),
-            // A Reddit post is a title and a link, so there's no room for the summary.
+            // A Reddit post is a title and a link, so there's no room for the summary, or for a late one's thanks.
             _ => Fit(announcement, RedditTitleLimit, text => text.Length, (title, _) =>
                 $"{Quote(title)} by {announcement.Author} ({announcement.When})",
                 text => (platform, link, Hint(announcement.Accounts.Reddit is { } user ? $"u/{user}" : null),
@@ -250,8 +256,22 @@ public static partial class AnnouncementFormatter
         return counted.EnumerateRunes().Sum(rune => rune.Value is <= 0x10FF or (>= 0x2000 and <= 0x200D) or (>= 0x2010 and <= 0x201F) or (>= 0x2032 and <= 0x2037) ? 1 : 2);
     }
 
-    private static string Compose(string when, string title, string author, string? mention, string? summary, string link, string hashtags) =>
-        $"{when}: {Quote(title)} by {author}{(mention is null ? "" : $" ({mention})")}\n\n{(summary is null ? "" : $"{summary}\n\n")}{link}\n\n{hashtags}";
+    /// <summary>
+    /// What a late announcement (<see cref="Announcement.IsLate"/>) opens with, thanking <paramref name="author"/>: their account
+    /// where the platform makes a mention of it, or else their name.
+    /// </summary>
+    public static string TimeTravel(string author) => $"A little time travel, thanks to {author} for filling in a missing post!";
+
+    /// <summary>
+    /// The announcement, mentioning the author's account after their name where there is one. A late one opens by thanking
+    /// them, and mentions them there instead, so only once.
+    /// </summary>
+    private static string Compose(Announcement announcement, string title, string? mention, string? summary, string link, string hashtags)
+    {
+        var thanks = announcement.IsLate ? $"{TimeTravel(mention ?? announcement.Author)}\n\n" : "";
+        var byline = announcement.IsLate || mention is null ? announcement.Author : $"{announcement.Author} ({mention})";
+        return $"{thanks}{announcement.When}: {Quote(title)} by {byline}\n\n{(summary is null ? "" : $"{summary}\n\n")}{link}\n\n{hashtags}";
+    }
 
     private static string Quote(string title) => $"“{title}”";
 
