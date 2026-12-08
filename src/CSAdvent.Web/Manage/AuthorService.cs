@@ -15,6 +15,20 @@ public sealed record AuthorRow(int? ContributorId, string? Key, string Name, str
 {
     public string Profile => ProfileOf(ContributorId, Key);
 
+    /// <summary>The sites their posts are on, which often tell who they are (<see cref="AuthorResemblance.Site"/>).</summary>
+    public IReadOnlyList<string> Sites => AuthorResemblance.Sites(Seasons.Select(s => s.PostUrl));
+
+    /// <summary>How they're shown in "also wrote as": "Ada Lovelace (2019, 2021 · ada.dev)".</summary>
+    public string Label
+    {
+        get
+        {
+            var years = string.Join(", ", Seasons.Select(s => s.Year).Distinct());
+            var sites = Sites;
+            return sites.Count == 0 ? $"{Name} ({years})" : $"{Name} ({years} · {string.Join(", ", sites)})";
+        }
+    }
+
     /// <summary>An author's page: a linked author's by their contributor, an unlinked one's by their <see cref="AuthorService.Key"/>.</summary>
     public static string ProfileOf(int? contributorId, string? key) =>
         contributorId is { } id ? $"manage/authors/{id}" : $"manage/authors/unlinked?key={Uri.EscapeDataString(key!)}";
@@ -43,6 +57,9 @@ public sealed record AuthorProfile(
     IReadOnlyList<AuthorRow> OtherAuthors)
 {
     public int Published => Posts.Count(p => p.PostUrl is not null);
+
+    /// <summary>Whether another author looks like the same person, for suggesting them first in "also wrote as".</summary>
+    public bool LooksLike(AuthorRow other) => AuthorResemblance.Resembles(Names, Posts.Select(p => p.PostUrl), other);
 }
 
 public enum AuthorLinkOutcome
@@ -122,7 +139,7 @@ public sealed class AuthorService(AdventDbContext db, AdventSchedule schedule, G
             [.. posts.Select(p => p.AuthorUrl).OfType<string>().Distinct()],
             posts,
             null,
-            await CandidatesAsync(names, cancellationToken));
+            await CandidatesAsync(names, posts, null, cancellationToken));
     }
 
     /// <summary>An archive author who isn't linked yet: their published posts in seasons that are over.</summary>
@@ -134,17 +151,18 @@ public sealed class AuthorService(AdventDbContext db, AdventSchedule schedule, G
             return null;
         }
 
+        var names = posts.Select(p => p.AuthorName).OfType<string>().Distinct().ToList();
         return new AuthorProfile(
             null,
             key,
             MostUsed(posts.Select(p => p.AuthorName!)),
             null,
             null,
-            [.. posts.Select(p => p.AuthorName).OfType<string>().Distinct()],
+            names,
             [.. posts.Select(p => p.AuthorUrl).OfType<string>().Distinct()],
             posts,
             posts.Select(p => SuggestLogin(p.AuthorUrl)).OfType<string>().FirstOrDefault(),
-            []);
+            await CandidatesAsync(names, posts, key, cancellationToken));
     }
 
     /// <summary>
@@ -160,6 +178,33 @@ public sealed class AuthorService(AdventDbContext db, AdventSchedule schedule, G
         }
 
         await db.Slots.Where(s => slotIds.Contains(s.Id)).ExecuteUpdateAsync(s => s.SetProperty(x => x.ContributorId, contributorId), cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts two unlinked archive authors together, for one person under two names that aren't linked to a GitHub account
+    /// ("Lukas Lansky" and "Lukáš Lánský"): the other author's posts take this author's name, on the calendar and everywhere
+    /// else, so they're one author here and on the public author pages. Each post keeps its link. Without a GitHub account
+    /// the name is all that groups them. Returns false if either isn't an unlinked author any more, or they're the same one.
+    /// </summary>
+    public async Task<bool> MergeAsync(string key, string otherKey, CancellationToken cancellationToken = default)
+    {
+        if (key == otherKey)
+        {
+            return false;
+        }
+
+        var posts = await UnlinkedPostsAsync(cancellationToken);
+        var names = posts.Where(p => Key(p.AuthorName!) == key).Select(p => p.AuthorName!).ToList();
+        var slotIds = posts.Where(p => Key(p.AuthorName!) == otherKey).Select(p => p.SlotId).ToList();
+        if (names.Count == 0 || slotIds.Count == 0)
+        {
+            return false;
+        }
+
+        // Not a post an organizer has linked to an account meanwhile: its name is theirs.
+        var name = MostUsed(names);
+        await db.Slots.Where(s => slotIds.Contains(s.Id) && s.ContributorId == null).ExecuteUpdateAsync(s => s.SetProperty(x => x.AuthorName, name), cancellationToken);
         return true;
     }
 
@@ -238,14 +283,15 @@ public sealed class AuthorService(AdventDbContext db, AdventSchedule schedule, G
     }
 
     /// <summary>
-    /// The unlinked archive authors, for "also wrote as": those sharing a word of the author's names (a surname, usually)
-    /// first, then everyone else.
+    /// The unlinked archive authors, for "also wrote as": those who look like the same person (<see cref="AuthorResemblance"/>)
+    /// first, then everyone else. Leaves out the unlinked author with the key, for their own page.
     /// </summary>
-    private async Task<IReadOnlyList<AuthorRow>> CandidatesAsync(IReadOnlyList<string> names, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<AuthorRow>> CandidatesAsync(IReadOnlyList<string> names, IEnumerable<AuthorPost> posts, string? exceptKey, CancellationToken cancellationToken)
     {
-        var words = names.SelectMany(n => Key(n).Split(' ')).Where(w => w.Length > 2).ToHashSet();
+        var postUrls = posts.Select(p => p.PostUrl).ToList();
         return [.. (await UnlinkedPostsAsync(cancellationToken))
             .GroupBy(p => Key(p.AuthorName!))
+            .Where(group => group.Key != exceptKey)
             .Select(group => new AuthorRow(
                 null,
                 group.Key,
@@ -254,15 +300,8 @@ public sealed class AuthorService(AdventDbContext db, AdventSchedule schedule, G
                 group.Count(),
                 [.. group.OrderBy(p => p.Year).ThenBy(p => p.Day).Select(p => new AuthorSeason(p.Year, p.PostUrl, p.PostTitle))],
                 null))
-            .OrderByDescending(a => a.Key!.Split(' ').Any(words.Contains))
+            .OrderByDescending(a => AuthorResemblance.Resembles(names, postUrls, a))
             .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)];
-    }
-
-    /// <summary>Whether an unlinked author looks like the same person, for sorting "also wrote as" suggestions first.</summary>
-    public static bool SharesAName(AuthorRow candidate, IEnumerable<string> names)
-    {
-        var words = names.SelectMany(n => Key(n).Split(' ')).Where(w => w.Length > 2).ToHashSet();
-        return candidate.Key is { } key && key.Split(' ').Any(words.Contains);
     }
 
     /// <summary>How an author is grouped: their name without case or extra spaces, so "Ada  Lovelace" and "ada lovelace" are one author.</summary>

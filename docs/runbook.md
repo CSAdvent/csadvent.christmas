@@ -48,7 +48,9 @@ or anyone they invite to help (Organizers on the Site, below).
 3. **Start this year's Other Advents** at `/manage/other-advents` from last year's list. Remove calendars that have
    stopped, and refresh or upload any missing logos.
 4. **Link returning authors** at `/manage/authors`, so they see their history on My spots and all their posts share one
-   public author page. New authors are linked when their claim is approved.
+   public author page. New authors are linked when their claim is approved. An archive author whose GitHub account you
+   don't know can still be put together with their other names: open them and use **Also wrote as** (their names and
+   their posts' sites suggest who's who). The other name's posts take theirs.
 5. **Run a test round** at `/manage/testing`:
    1. Create the test season and invite testers by GitHub login.
    2. Have them claim, add posts, drop out and join the backup list.
