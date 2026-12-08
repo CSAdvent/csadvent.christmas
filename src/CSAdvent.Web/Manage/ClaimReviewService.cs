@@ -239,7 +239,7 @@ public sealed class ClaimReviewService(AdventDbContext db, AdventSchedule schedu
 
     /// <summary>
     /// Declines a pending request and tells the contributor: that their spot has gone to someone else (with a link to the open
-    /// days, or to the backup list once every spot is taken), or that it wasn't approved. Safe to repeat, like approving.
+    /// days, or to the calendar once every spot is taken), or that it wasn't approved. Safe to repeat, like approving.
     /// </summary>
     public async Task<ReviewOutcome> DeclineAsync(int requestId, CancellationToken cancellationToken = default)
     {

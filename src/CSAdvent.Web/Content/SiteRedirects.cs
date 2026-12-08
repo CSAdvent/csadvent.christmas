@@ -1,4 +1,3 @@
-using CSAdvent.Web.Manage;
 using Microsoft.Extensions.Options;
 
 namespace CSAdvent.Web.Content;
@@ -33,9 +32,10 @@ public static class SiteRedirects
         // The contributor page, where authors added their post.
         app.MapGet("/contributor", () => Results.Redirect("/my-spots", permanent: true));
 
-        // The substitute sign-up: now the current season's backup list, which explains itself before asking to sign in.
-        app.MapGet("/substitute", async (SeasonAdminService seasons, CancellationToken cancellationToken) =>
-            Results.Redirect(await seasons.GetCurrentYearAsync(cancellationToken) is { } year ? $"/backups/{year}" : "/"));
+        // The substitute sign-up, and this site's backup list pages that replaced it, which emails already sent still link to.
+        // There are no backup posters any more (a day without a post waits for someone to fill it in), so they go home.
+        app.MapGet("/substitute", () => Results.Redirect("/"));
+        app.MapGet("/backups/{**rest}", () => Results.Redirect("/"));
 
         // The mailing list's page: now the announcements list (#189).
         app.MapGet("/mailinglist", () => Results.Redirect("/announcements", permanent: true));

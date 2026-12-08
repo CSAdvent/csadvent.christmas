@@ -58,11 +58,9 @@
 
             if (!hasLink)
             {
-                yield return now < deadlines.AskBackupsFrom
-                    ? new("Add your post's link by", deadlines.AskBackupsFrom, ". Then we start asking backup posters to stand by for your spot.")
-                    : now < deadlines.RevealsAt
-                        ? new("Add your post's link before", deadlines.RevealsAt, ". We're asking backup posters, and one who says yes takes your spot then.")
-                        : new("Add your post's link now: backup posters have been asked, and one who says yes takes your spot straight away.", null, "");
+                yield return now < deadlines.RevealsAt
+                    ? new("Add your post's link before", deadlines.RevealsAt, ", when your day starts.")
+                    : new("Add your post's link now: your day has started.", null, "");
             }
 
             if (ChecksBlurb && now < deadlines.CheckBlurbFrom)
@@ -77,7 +75,7 @@
 
             if (now < deadlines.AnnouncedAt && (hasLink || now < deadlines.RevealsAt))
             {
-                yield return new("Announced at", deadlines.AnnouncedAt, ChecksBlurb ? ". Your post needs the blurb by then, or a backup poster may take your spot." : ".");
+                yield return new("Announced at", deadlines.AnnouncedAt, ChecksBlurb ? ". Your post needs the blurb by then, or it won't be announced." : ".");
             }
         }
     }

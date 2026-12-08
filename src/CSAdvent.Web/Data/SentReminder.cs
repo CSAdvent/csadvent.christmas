@@ -22,14 +22,14 @@ public enum ReminderKind
     ContributorDailyShare,
 
     /// <summary>
-    /// Told the organizers every backup poster had been asked about a spot and nobody took it. No longer recorded here: it's
-    /// once per round now, on <see cref="BackupRound.NobodyLeftAt"/> (#153). Kept for the records already made.
+    /// Told the organizers every backup poster had been asked about a spot and nobody took it. Not recorded since #153, and the
+    /// backup posters are gone. Kept for the records already made.
     /// </summary>
     AdminBackupsExhausted,
 
     /// <summary>
-    /// Tells the organizers a backup is standing by to take a spot whose post was found without the C# Advent blurb, so they can
-    /// keep the author (#148). Its time is when they were told: the backup takes the spot no sooner than an hour later.
+    /// Told the organizers a backup was standing by to take a spot whose post was found without the C# Advent blurb (#148). The
+    /// backup posters are gone, so it isn't recorded any more. Kept for the records already made.
     /// </summary>
     AdminBlurbBackupStandingBy,
 

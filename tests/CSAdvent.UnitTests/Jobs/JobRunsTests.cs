@@ -21,7 +21,7 @@ public sealed class JobRunsTests
     [Fact]
     public void AStepIsLateAfterFourRunsAndAtLeastHalfAnHour()
     {
-        Assert.Equal(TimeSpan.FromHours(1), ReminderWorker.Backups.LateAfter);
+        Assert.Equal(TimeSpan.FromHours(1), ReminderWorker.Reminders.LateAfter);
         Assert.Equal(TimeSpan.FromHours(4), ContactRetentionWorker.ContactDetails.LateAfter);
         Assert.Equal(TimeSpan.FromMinutes(30), TestSeasonsRefresher.Refresh.LateAfter);
         Assert.Equal(TimeSpan.FromMinutes(30), Web.Email.Queue.EmailOutboxWorker.Step.LateAfter);
@@ -67,20 +67,20 @@ public sealed class JobRunsTests
         var clock = new FakeTimeProvider(Start);
         var runs = new JobRuns(new FakeHeartbeatStore(), clock, NullLogger<JobRuns>.Instance);
         var check = new JobsHealthCheck(runs);
-        runs.Started(ReminderWorker.Backups);
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: true, TestContext.Current.CancellationToken);
+        runs.Started(ReminderWorker.Reminders);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: true, TestContext.Current.CancellationToken);
 
         clock.Advance(TimeSpan.FromMinutes(59));
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(check)).Status);
 
         // It keeps failing, an hour after it last succeeded.
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: false, TestContext.Current.CancellationToken);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: false, TestContext.Current.CancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
         var late = await CheckAsync(check);
         Assert.Equal(HealthStatus.Degraded, late.Status);
-        Assert.Contains("Backup asks", late.Description);
+        Assert.Contains("Reminders and the authors' daily email", late.Description);
 
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: true, TestContext.Current.CancellationToken);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: true, TestContext.Current.CancellationToken);
         Assert.Equal(HealthStatus.Healthy, (await CheckAsync(check)).Status);
     }
 
@@ -140,13 +140,13 @@ public sealed class JobRunsTests
         var clock = new FakeTimeProvider(Start);
         var store = new FakeHeartbeatStore();
         var runs = new JobRuns(store, clock, NullLogger<JobRuns>.Instance);
-        runs.Started(ReminderWorker.Backups);
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: true, TestContext.Current.CancellationToken);
-        store.Add(new JobHeartbeat { Step = ReminderWorker.Backups.Key, LastSucceededAt = Start.AddMinutes(10), LastFailedAt = Start.AddMinutes(-5) });
+        runs.Started(ReminderWorker.Reminders);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: true, TestContext.Current.CancellationToken);
+        store.Add(new JobHeartbeat { Step = ReminderWorker.Reminders.Key, LastSucceededAt = Start.AddMinutes(10), LastFailedAt = Start.AddMinutes(-5) });
 
-        var backups = (await runs.GetStatusAsync(TestContext.Current.CancellationToken)).Steps.Single(s => s.Step == ReminderWorker.Backups);
+        var reminders = (await runs.GetStatusAsync(TestContext.Current.CancellationToken)).Steps.Single(s => s.Step == ReminderWorker.Reminders);
 
-        Assert.Equal((Start.AddMinutes(10), Start.AddMinutes(-5)), (backups.LastSucceededAt, backups.LastFailedAt));
+        Assert.Equal((Start.AddMinutes(10), Start.AddMinutes(-5)), (reminders.LastSucceededAt, reminders.LastFailedAt));
         Assert.Equal(JobsSteps(), (await runs.GetStatusAsync(TestContext.Current.CancellationToken)).Steps.Select(s => s.Step.Key));
     }
 
@@ -157,13 +157,13 @@ public sealed class JobRunsTests
         var clock = new FakeTimeProvider(Start);
         var store = new FakeHeartbeatStore { Failure = new PostgresException("relation \"job_heartbeats\" does not exist", "ERROR", "ERROR", PostgresErrorCodes.UndefinedTable) };
         var runs = new JobRuns(store, clock, NullLogger<JobRuns>.Instance);
-        runs.Started(ReminderWorker.Backups);
+        runs.Started(ReminderWorker.Reminders);
 
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: true, TestContext.Current.CancellationToken);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: true, TestContext.Current.CancellationToken);
         var report = await runs.GetStatusAsync(TestContext.Current.CancellationToken);
 
         Assert.True(report.NotMigrated);
-        Assert.Equal(Start, report.Steps.Single(s => s.Step == ReminderWorker.Backups).LastSucceededAt);
+        Assert.Equal(Start, report.Steps.Single(s => s.Step == ReminderWorker.Reminders).LastSucceededAt);
     }
 
     [Fact]
@@ -171,9 +171,9 @@ public sealed class JobRunsTests
     {
         var clock = new FakeTimeProvider(Start);
         var runs = new JobRuns(new FakeHeartbeatStore { Failure = new TimeoutException() }, clock, NullLogger<JobRuns>.Instance);
-        runs.Started(ReminderWorker.Backups);
+        runs.Started(ReminderWorker.Reminders);
 
-        await runs.RecordAsync(ReminderWorker.Backups, succeeded: true, TestContext.Current.CancellationToken);
+        await runs.RecordAsync(ReminderWorker.Reminders, succeeded: true, TestContext.Current.CancellationToken);
 
         Assert.Equal(JobHealth.Succeeding, Assert.Single(runs.Running()).Health);
     }

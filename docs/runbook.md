@@ -17,19 +17,20 @@ or anyone they invite to help (Organizers on the Site, below).
 | September–October | Create the season, refresh copy, run a test round, check social posting | Organizers |
 | Late October | Check credentials, the domain's renewal and the alerts (Every November, below) | Organizers |
 | November 1 | Sign-ups open; the announcements list, past authors and the Automatic social platforms hear about it at 9 AM | Automatic, once the season is scheduled; LinkedIn and Reddit by hand from `/manage/social/signups` |
-| November | Approve requests, watch the backup list | Organizers |
+| November | Approve requests | Organizers |
 | Any time | Check requests to add older posts to people's accounts, and for new links to older posts (each one emails the organizers) | Organizers |
 | Any time | Posts found dead are emailed to the organizers at 8 AM: give moved posts their new link on the dead links page (readers already get a saved copy where there is one) | Automatic check; organizers fix |
 | From 7 days before each day | "Your post is due" reminders, then a last call on the day | Automatic |
 | By November 30 | Raise the site to 2 replicas and pause Dependabot, in one pull request, and merge any database migrations (December, below) | Organizers |
 | December 1–26 | Schema freeze: no pull requests with database migrations (December, below) | Organizers |
 | December 1–25 | Reveals at midnight, announcements at 10 AM and 2 PM, the daily email once both posts are in (from 9 AM, 2 PM at the latest) | Automatic, plus LinkedIn and Reddit by hand |
-| December 1–25 | Decide on posts the blurb check can't settle, and keep an author before a backup takes their spot if the check got it wrong, before their announcement | Organizers, when emailed |
+| December 1–25 | Decide on posts the blurb check can't settle, or that still have no blurb at their announcement | Organizers, when emailed |
+| December 1–25 | Release spots whose day went by without a post, so someone can fill them in | Organizers |
 | December 27 | Back to 1 replica, and Dependabot back on (After Advent, below) | Organizers |
 | December 31 | The calendar moves to the archive, and the home page turns to next year's season and thanks everyone for this one | Automatic |
 | Late December–January | Write, publish and share the season's retrospective | Organizers |
 | January | Save the season to the archive files in the repository (After Advent, below) | Organizers |
-| February 1 | The season's requests and backup list are deleted (authors' emails are kept) | Automatic |
+| February 1 | The season's requests are deleted (authors' emails are kept) | Automatic |
 | February 2027, once | Revoke the data protection keys from before they were encrypted (After Advent, below) | Organizers |
 
 ---
@@ -53,7 +54,7 @@ or anyone they invite to help (Organizers on the Site, below).
    their posts' sites suggest who's who). The other name's posts take theirs.
 5. **Run a test round** at `/manage/testing`:
    1. Create the test season and invite testers by GitHub login.
-   2. Have them claim, add posts, drop out and join the backup list.
+   2. Have them claim, add posts and drop out.
    3. Move "today" through the rehearsal and send what's due. Watch the rehearsal's **Today** panel (`/manage?year=9000`,
       linked from the testing page) and its morning digest in hello@, as you will in December.
    4. **End testing** when you're done.
@@ -93,18 +94,17 @@ or anyone they invite to help (Organizers on the Site, below).
 - **Requests** come in at `/manage/requests`, oldest first. A request doesn't reserve a spot, so approve promptly,
   first come, first served. When someone's spot has gone, choose another open spot for them (their comments often name a
   second choice), or decline. Decline duplicates and requests you won't take too. Every approval and decline emails the
-  author: a decline points them to the open days, or to the backup list once the calendar's full.
+  author: a decline points them to the open days, or to the calendar once it's full (spots open up again when someone
+  drops out).
 - **Quick approvals:** a request nobody else wants its spot for has **Approve the requested spot** right on the list.
   After deciding one on its own page, **Next pending request** takes you to the next.
 - **Settle the rest:** after approving a spot that others asked for too, its request's page lists them under **Settle
   the other requests**. Approve each into another open spot, or decline it; **Decline all** does the lot.
 - **Contributors withdraw** their own requests on My spots, which frees the request up for another day.
-- **Entries** at `/manage/entries` show every spot's status. You can fix a name or link, put someone from the backup
-  list into an open spot, or release a spot.
+- **Entries** at `/manage/entries` show every spot's status. You can fix a name or link, put someone into an open spot,
+  or release a spot.
 - **Limits:** each person can have 3 requests waiting at once, and make 5 an hour, because every request emails them and
   you. The claim page tells them. Approving or declining a request, or their withdrawing one, frees them up again.
-- **Backup posters** sign up at `/backups/{year}`, and you can see them at `/manage/backups`. Point people there once
-  the calendar fills up. The welcome email goes once per person and season, however often they leave and join again.
 - **Authors** add their post's title and URL themselves on My spots. Nobody sends them by email.
 - **Past authors** get an invitation by themselves from 9 AM on the day sign-ups open, after the announcement, only as
   fast as the email queue has room for them, and it carries on until everyone's had one, for as long as sign-ups are open.
@@ -116,7 +116,7 @@ or anyone they invite to help (Organizers on the Site, below).
 - **Post "spots left"** from `/manage/social/signups` every few days while sign-ups are open, with **Post now**, or copy
   it for LinkedIn and Reddit. It counts the spots taken and left when you post, sounds more urgent once half are taken,
   and names the open days once five or fewer are left. Nothing posts it automatically. Once every spot is taken there's
-  nothing to post: point people to the backup list instead.
+  nothing to post.
 - **Sign-up day's email** (see Email Sending Limits): the claim emails go first, and the announcement and invitations go a
   minute at a time with what's left of each hour. Beyond about 40 claims in an hour, some claim emails wait for the next
   hour, so keep an eye on `/manage/requests` rather than waiting for the "New request" emails, and on
@@ -127,18 +127,16 @@ or anyone they invite to help (Organizers on the Site, below).
 ## ⏰ From Late November: Reminders (Automatic)
 
 - **"Your post is due"** emails go at 9 AM, 7, 5, 3, 2 and 1 days before an author's day, while their spot has no
-  post link. The last two warn that a backup poster may take the spot.
-- **Backup posters** are asked one at a time from 6 PM the evening before a day whose link is still missing. Each has
-  4 hours to answer. You get an email if nobody's left, and then the spot needs you at `/manage/entries`. If the spot
-  needs a backup again later, for a new author or a new reason (dropped in November, then the new author's link is
-  missing in December, say), everyone's asked again, and you hear again if nobody takes it (#153).
+  post link.
 - **The last call** goes out on the day, 3 hours before the post is announced (7 AM for post 1, 11 AM for post 2),
   if the link still hasn't arrived.
 - **The blurb check** starts the day before each post's reveal, and authors can press **Check my post** on My spots any
-  time before their day (10 times an hour each). Before the reveal it's only for them: nobody's emailed and no backup is
-  asked. An author who asks about a page we can't read (one that needs JavaScript, say) may email you to sort it out early:
+  time before their day (10 times an hour each). Before the reveal it's only for them: nobody's emailed. An author who asks about a page we can't read (one that needs JavaScript, say) may email you to sort it out early:
   look at the post, and **Mark as passed** on its entry page if the blurb is there.
-- **An author who drops out** frees their spot straight away, and the backups are asked immediately.
+- **An author who drops out** frees their spot straight away, and you get an email. Anyone can request it, like any open
+  spot, even after its day (Time travel, under December).
+- **There are no backup posters any more** (December 2026): they didn't work well. A day whose post doesn't arrive lapses,
+  and someone fills it in later (A day without a post, under December).
 
 ---
 
@@ -158,8 +156,8 @@ or anyone they invite to help (Organizers on the Site, below).
   thing to undo (A Bad Migration, below). Code changes still deploy as usual. If a fix truly needs one, keep it to adding
   a table or a nullable column, and merge it after the day's 2 PM announcement.
 - **Start each day with the morning digest**, which reaches hello@ at 8 AM (#171): today's and tomorrow's spots (whether
-  each post is in, its blurb check, and where it stands on every platform), the backups asked or standing by, posts and
-  emails that didn't go out, and what's waiting. **Today** at the top of `/manage` shows the same at any time, linking to
+  each post is in, its blurb check, and where it stands on every platform), posts and emails that didn't go out, and
+  what's waiting. **Today** at the top of `/manage` shows the same at any time, linking to
   each spot's entry page, the day's announcements and the email queue. Tomorrow's posts aren't named in the email before
   their reveal, so open the panel to see them. During a rehearsal, the test season gets a digest of its own each rehearsal
   day, and its panel is `/manage?year=9000`.
@@ -189,16 +187,12 @@ or anyone they invite to help (Organizers on the Site, below).
   any still waiting are dropped (see Email Sending Limits). `/manage/announcements` shows how many readers there are and
   how long a day's send takes.
 - **Watch the email queue around 9 AM** at `/manage/emails/queue`: the authors' daily email, post link reminders and the
-  readers' copies all go then, within the limits, and backup asks and blurb emails go ahead of them. Anything failed has
+  readers' copies all go then, within the limits, and blurb emails go ahead of them. Anything failed has
   its error and a **Retry** button; the error alert means the queue gave up on one.
 - **The blurb check** runs every 15 minutes, and only posts that pass are announced automatically.
-  - **A missing blurb** emails its author (once) and asks the backups from midnight, an hour each. A backup who accepts takes
-    the spot at the post's announcement unless the author adds the blurb first. If nobody has by then, you get an email: the
-    post stays up but isn't announced until you decide.
-  - **"A backup is standing by"**: once a backup accepts, you get an email saying when they take the spot (the announcement,
-    or an hour after the email if that's later). If the check got it wrong, **Keep the author** opens the entry's page:
-    **Mark as passed** if the blurb is there, or **Announce anyway** to keep them without it. To let the backup have it, do
-    nothing. (Not when you marked it missing or chose **Use a backup** yourself.)
+  - **A missing blurb** emails its author (once) from midnight. If it's still missing at the post's announcement, you get an
+    email ("a post still has no blurb"): the post stays up but isn't announced until it passes or you decide. If the check
+    got it wrong, **Mark as passed** on the entry's page; to let it through without the blurb, **Announce anyway**.
   - **You get an email** when Claude is unsure, or a page has no link back and doesn't seem to be the post (it needs
     JavaScript, or it's a bot check or a "not found" page). Open the entry's page, look at the post, and **Mark as passed**
     or **Mark as missing**.
@@ -207,9 +201,11 @@ or anyone they invite to help (Organizers on the Site, below).
     email half an hour later.
   - **A page that loads but takes too long to read** (more than 10 seconds, `Blurbs:ReadTimeout`; real posts take well
     under one) is "couldn't check" straight away, and you get the same email half an hour later. Look at the post yourself.
-  - **An author who won't add it** (they reply to the email): **Use a backup** on the entry's page hands the spot to the next
-    backup who accepts, straight away. **Announce anyway** lets a post through without it.
-- **A spot that ends up empty** can be filled from the backup list, or released, at `/manage/entries`.
+  - **An author who won't add it** (they reply to the email): **Announce anyway** lets the post through without it, or
+    leave it unannounced.
+- **A day without a post** lapses: nobody takes the spot over, and the day shows no post. Once it's over, **release** the
+  spot at `/manage/entries` so someone can fill it in (Time travel, below); an author who missed their own day can't add
+  their post late. A spot that's open before its day can be requested like any other.
 - **Time travel: filling in a day that's over.** An open spot on a day that's over shows **Fill in this spot** on the
   calendar until the end of December 25, and a request for it arrives like any other, saying its day is over. Approve it
   by the end of December 25 (after that, approving is refused). The author gets an approval email of its own, publishes
@@ -260,8 +256,8 @@ or anyone they invite to help (Organizers on the Site, below).
   returning authors, clicks, the ten most-read posts. Rewrite it as you like, check the preview, and **Publish**. It goes
   up at `/archive/{year}/retrospective`, linked from the season's archive page and in the RSS feed. Then share it from
   the same page (Post now on Automatic platforms, Copy for the rest), and send it to the announcements list from
-  `/manage/announcements` if you like. Generate it before February 1, because the season's requests and backup list
-  (two of its numbers) are deleted then.
+  `/manage/announcements` if you like. Generate it before February 1, because the season's requests (two of its numbers)
+  are deleted then.
 - **Save the season to the archive files (January):** on `/manage/seasons`, press the finished season's
   **Download {year}.json** and save it as `src/CSAdvent.Web/Data/Archive/{year}.json`, then commit it in a pull
   request. It's the calendar as shown (authors, links, titles, summaries; no contact details), in the same format as
@@ -270,7 +266,8 @@ or anyone they invite to help (Organizers on the Site, below).
 - **Move the workflows to a newer runner (January):** every workflow runs on `ubuntu-24.04`, pinned so GitHub's move of
   `ubuntu-latest` to a new Ubuntu couldn't land mid-season (#177). Outside the season, try the newer image in a pull
   request (its CI run tests it), and change all three workflows together.
-- **February 1:** the season's claim requests (with comments) and backup list are deleted automatically, and so are
+- **February 1:** the season's claim requests (with comments) are deleted automatically (and on February 1, 2027, the
+  2026 backup list, from before the backup posters were retired), and so are
   the emails of people who signed in but never had a spot (unless they're waiting to hear about a request for an older
   post). **Authors' email addresses are kept**, on their accounts and
   their spots, so they can hear about the next season. Delete an author's address when they ask. Nothing else to do.
@@ -381,7 +378,7 @@ Lines marked ✏️ **To fill in** are for the organizers: they aren't written d
 - **Account:** Calvin's ImprovMX account, on the free plan. `hello` forwards to Calvin only, so Matt doesn't get the
   site's organizer emails.
 - **If it fails:** mail to hello@ bounces or vanishes. That's every email the site sends the organizers (new requests,
-  drop-outs, blurb decisions, failed credential checks, "no backups left") and replies to the site's emails.
+  drop-outs, blurb decisions, failed credential checks) and replies to the site's emails.
 - **What notices:** nothing. The Azure alerts don't go through hello@, so they still arrive.
 - **Checking:** send hello@ a test email from another address every fall. There's no key; keep the account's sign-in (with
   two-factor authentication) somewhere both organizers can reach.
@@ -580,7 +577,6 @@ for a custom domain. They're **per subscription**, so everything the site sends 
 - announcements, past-author invitations and readers' daily posts;
 - post link reminders and the last call;
 - the daily email;
-- backup asks;
 - blurb emails;
 - the organizers' notices.
 
@@ -589,14 +585,13 @@ for a custom domain. They're **per subscription**, so everything the site sends 
 
 - **25 a minute and 90 an hour** (`Email:Queue:PerMinute` and `PerHour` in `appsettings.json`), counted from what's really
   been sent, leaving a little headroom.
-- **What goes first:** emails people are waiting for (claim emails, approvals and declines, backup asks, blurb emails,
-  the last call, and everything to the organizers' inbox), then the authors' daily email and post link reminders, then
+- **What goes first:** emails people are waiting for (claim emails, approvals and declines, blurb emails, the last
+  call, and everything to the organizers' inbox), then the authors' daily email and post link reminders, then
   list mail: readers' daily posts, then announcements, then past authors' invitations.
 - **List mail only goes while the last hour's emails are under 50** (`ListPerHour`), a minute at a time (1 a minute), so
   whatever happens, there's room in the hour for the emails people are waiting for. In a quiet hour that's 50 list emails;
   in a busy one, fewer.
-- **Deadlines:** a day's emails that haven't gone by midnight are dropped rather than sent a day late, a backup ask that
-  hasn't gone when the next backup is asked is dropped (and the next backup is asked straight away), and invitations
+- **Deadlines:** a day's emails that haven't gone by midnight are dropped rather than sent a day late, and invitations
   stop when sign-ups close. `/manage/emails/queue` shows how many expired in the last day.
 - **If Azure still says 429** (something else in the subscription sending, say), the queue stops for as long as Azure
   asks, and nothing is lost.
@@ -634,7 +629,7 @@ The current limits are in the portal: the Email Communication Service `csadvent-
    Limits**.
 3. On **Additional details**, enter the resource group, the email domain and the new limit, attach the questionnaire, and
    create the request. An automated email confirms it within minutes.
-4. **Ask for December's peak**, not November's. The daily email, reminders and backup asks all go out around 9 AM
+4. **Ask for December's peak**, not November's. The daily email and reminders all go out around 9 AM
    Eastern, and sign-up day brings about 60 claim emails in the first hour on top of the announcement.
 5. **Approval depends on sender reputation.** Keep the failure rate under 2% (Microsoft's bar). The docs also recommend an
    MX record on the sending domain; `mail.csadvent.christmas` doesn't have one (`dns.bicep` only has the apex's ImprovMX
@@ -692,14 +687,14 @@ a sample to everyone.
 ### 🔔 What Each Alert Means
 
 - **"C# Advent: errors in the site's logs"** (`csadvent-errors`, checked every 15 minutes): the site or a background job
-  logged an error. Usually an email that couldn't be sent, a background run that failed (reminders, backups, social posting,
+  logged an error. Usually an email that couldn't be sent, a background run that failed (reminders, blurb checks, social posting,
   announcements, retention, logos), or a page that crashed.
   1. Open the query results linked from the email, or Application Insights → **Logs** with
      `union traces, exceptions | where timestamp > ago(1h) and severityLevel >= 3 | order by timestamp desc`, and read the
      message and `customDimensions.CategoryName`.
   2. Background runs try again by themselves (every few minutes, or hourly for retention), so one error that clears is
      usually nothing. One that keeps coming back needs a fix. Each step runs on its own (#147), so a failing blurb check
-     never stops the reminders or backup asks, and the blurb check and backup asks go a post at a time: "… failed for
+     never stops the reminders, and the blurb check goes a post at a time: "… failed for
      slot N" is only that spot, and the rest went ahead. `/manage`'s **Background jobs** says which step is failing and
      since when.
   3. "Gave up on … email" means the email queue tried an email 6 times over about 2 hours 20 minutes. It's on
@@ -757,7 +752,7 @@ a sample to everyone.
   1. Open the site and `/health` yourself.
   2. **Unhealthy**: the site can't reach the database (look at the server in the portal, and the database alerts).
   3. **Degraded** (the keyword monitor): a background job step on the server that answered hasn't succeeded for too long
-     (#172): four of its runs and at least 30 minutes, an hour for the reminders and backup asks. The site itself still
+     (#172): four of its runs and at least 30 minutes, an hour for the reminders and the blurb check. The site itself still
      works. See "A background job stopped", under If Something Breaks.
   4. **No answer**: look at the `web` container app's revisions in the portal, and at the last deploy in GitHub Actions.
 
@@ -799,9 +794,9 @@ alerts to both organizers at 80% and 100%. It's free, and only warns: nothing is
   nor a daily cap, so logs are kept for the Log Analytics workspace's default of 30 days, and nothing stops ingestion: the
   budget alert (above) is what warns about the cost. SQL statements aren't logged (#157); each one is still a `postgresql`
   dependency.
-- **A background job stopped** (reminders, backup asks or social posts that should have gone didn't, or `/health` says
+- **A background job stopped** (reminders or social posts that should have gone didn't, or `/health` says
   Degraded): `/manage`'s **Background jobs** lists every step with when it last succeeded and failed, on any server, and
-  says **Late** or **Last run failed**. Search the logs for the step's name ("Backup asks failed", say) to see why. Each
+  says **Late** or **Last run failed**. Search the logs for the step's name ("Blurb check failed", say) to see why. Each
   step runs on its own, so the others carry on meanwhile. If a step is late on one server only (`/health` is Degraded now
   and then, and `/manage` looks fine), restart the `web` container app's active revision in the portal.
 - **Emails not arriving:** check `/manage/emails/queue` (waiting, the hour's sends, failed), send a sample from

@@ -80,8 +80,8 @@ public sealed class SecurityHeaderTests(AppHostFixture fixture)
         var pages = new (HttpClient Browser, string Path)[]
         {
             (reader, "/"), (reader, "/archive"), (reader, "/archive/2023"), (preview, entry), (reader, "/about"), (reader, "/authors"),
-            (reader, "/others"), (reader, "/announcements"), (reader, "/backups/2442"), (reader, "/no-such-page"),
-            (author, "/my-spots"), (author, "/profile"), (author, "/backups/2442"), (author, "/claim/2442/5/1"),
+            (reader, "/others"), (reader, "/announcements"), (reader, "/no-such-page"),
+            (author, "/my-spots"), (author, "/profile"), (author, "/claim/2442/5/1"),
             (organizer, "/manage"), (organizer, "/manage/entries"), (organizer, "/manage/social"), (organizer, "/manage/emails"),
             (organizer, "/manage/authors"),
         };

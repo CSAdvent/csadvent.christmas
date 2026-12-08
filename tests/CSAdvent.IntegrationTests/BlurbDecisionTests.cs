@@ -8,8 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CSAdvent.IntegrationTests;
 
 /// <summary>
-/// When the blurb check isn't sure enough to act alone: pages that aren't the post (#148), posts not published yet (#159), a
-/// backup standing by for a post the check failed (#148), and authors checking their own post before their day (#174). On the
+/// When the blurb check isn't sure enough to act alone: pages that aren't the post (#148), posts not published yet (#159),
+/// organizers overruling a failed check, and authors checking their own post before their day (#174). On the
 /// sample pages with the dry-run stand-in for Claude. Midnight Eastern is 05:00 UTC in December, post 1's deadline is its
 /// 10 AM Eastern announcement (15:00 UTC), and a post that isn't published yet waits until 3 hours before that (12:00 UTC).
 /// Each test uses its own season (2460 on) and day, so subjects don't collide.
@@ -21,12 +21,10 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task APageThatIsntThePostGoesToTheOrganizersNotToTheBackups()
+    public async Task APageThatIsntThePostGoesToTheOrganizersNotTheAuthor()
     {
         const int year = 2460;
         var slotId = await SeasonWithPostAsync(year, day: 14, "Jay Script", "jay-2460@example.com", Sample("javascript-shell", year));
-        using var backup = await fixture.SignInAsync("bk-decide-2460", 24601, "Bea Backup");
-        await JoinBackupsAsync(backup, year, "Bea Backup");
 
         // A blog that needs JavaScript has no link back that we can see, but no title either, so it isn't failed: it may not be
         // published yet, so it waits.
@@ -40,8 +38,6 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
         var email = await fixture.WaitForEmailAsync(Organizers, "C# Advent, December 14: a post's blurb needs your decision", containing: Sample("javascript-shell", year));
         Assert.Contains("doesn't seem to be the post", email.Text);
         Assert.Equal(0, await fixture.CountEmailsAsync("jay-2460@example.com", "Please add the C# Advent blurb"));
-        await using var db = await fixture.CreateDbContextAsync();
-        Assert.False(await db.BackupOffers.AnyAsync(o => o.SlotId == slotId, CancellationToken));
     }
 
     [Fact]
@@ -66,61 +62,51 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task TheOrganizersCanKeepTheAuthorBeforeABackupTakesTheSpot()
+    public async Task TheOrganizersCanMarkAFailedPostAsPassedAfterTheDeadline()
     {
         const int year = 2462;
         var slotId = await SeasonWithPostAsync(year, day: 15, "Kim Kept", "kim-2462@example.com", Sample("without-blurb", year));
-        using var backup = await fixture.SignInAsync("bk-decide-2462", 24621, "Cy Backup");
-        await JoinBackupsAsync(backup, year, "Cy Backup");
 
+        // At the deadline the blurb is still missing, so the organizers hear, once, and it isn't announced.
         await RunAsync(year, "2462-12-15T05:30:00Z");
-        var offer = OfferLink().Match((await fixture.WaitForEmailAsync("bk-decide-2462@example.com", "Can you fill in on C# Advent, December 15?")).Text).Value;
-        await backup.PostFormAsync(offer, "accept", Accept("Cy Backup", Sample("with-blurb", year)));
-
-        // Once the backup is standing by, the organizers hear, with the time it takes the spot.
-        await RunAsync(year, "2462-12-15T06:00:00Z");
-        var standingBy = await fixture.WaitForEmailAsync(Organizers, "C# Advent, December 15: a backup is standing by for a post without the blurb", containing: Sample("without-blurb", year));
-        Assert.Contains("They take the spot at 10:00 AM Eastern on December 15", standingBy.Text);
-        Assert.Contains($"/manage/entries/{slotId}#blurb", standingBy.Text);
-
-        // The blurb is there after all (say, in a box the check doesn't read): keeping the author thanks the backup.
+        await RunAsync(year, "2462-12-15T15:00:00Z");
+        Assert.Equal(1, await QueuedForOrganizersAsync("blurb-deadline", Sample("without-blurb", year)));
         using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
-        Assert.Contains("Cy Backup is standing by", await organizer.GetPageAsync($"/manage/entries/{slotId}"));
-        await PostBlurbFormAsync(organizer, $"/manage/entries/{slotId}", "decide", slotId, new() { ["Decision"] = "Passed" });
-        await fixture.WaitForEmailAsync("bk-decide-2462@example.com", "You're off the hook for C# Advent, December 15");
+        Assert.Contains("Not posted automatically until its blurb check passes.", await organizer.GetPageAsync($"/manage/social?year={year}&day=15"));
 
-        Assert.Equal(0, (await RunBackupsAsync(year, "2462-12-15T15:00:00Z")).Used);
+        // The blurb is there after all (say, in a box the check doesn't read): marking it as passed lets it be announced.
+        var entry = await organizer.GetPageAsync($"/manage/entries/{slotId}");
+        Assert.DoesNotContain("standing by", entry);
+        await PostBlurbFormAsync(organizer, $"/manage/entries/{slotId}", "decide", slotId, new() { ["Decision"] = "Passed" });
+        Assert.DoesNotContain("Not posted automatically until its blurb check passes.", await organizer.GetPageAsync($"/manage/social?year={year}&day=15"));
+
+        // The decision stands, and nobody hears again.
+        Assert.Equal(0, (await RunAsync(year, "2462-12-15T15:15:00Z")).Emailed);
+        var check = await CheckOfAsync(slotId);
+        Assert.Equal((BlurbStatus.Passed, "organizer"), (check.Status, check.DecidedBy));
         await using var db = await fixture.CreateDbContextAsync();
         Assert.Equal("Kim Kept", (await db.Slots.SingleAsync(s => s.Id == slotId, CancellationToken)).AuthorName);
-        Assert.Equal(BackupOfferStatus.Withdrawn, (await db.BackupOffers.SingleAsync(o => o.SlotId == slotId, CancellationToken)).Status);
     }
 
     [Fact]
-    public async Task ABackupWhoAcceptsLateWaitsAnHourAfterTheOrganizersHear()
+    public async Task APostLetThroughWithoutTheBlurbIsntChasedAtTheDeadline()
     {
         const int year = 2463;
         var slotId = await SeasonWithPostAsync(year, day: 17, "Lou Late", "lou-2463@example.com", Sample("without-blurb", year));
-        using var backup = await fixture.SignInAsync("bk-decide-2463", 24631, "Di Backup");
-        await JoinBackupsAsync(backup, year, "Di Backup");
 
         await RunAsync(year, "2463-12-17T05:30:00Z");
-        var offer = OfferLink().Match((await fixture.WaitForEmailAsync("bk-decide-2463@example.com", "Can you fill in on C# Advent, December 17?")).Text).Value;
-        await backup.PostFormAsync(offer, "accept", Accept("Di Backup", Sample("with-blurb", year)));
+        Assert.Equal(BlurbStatus.Missing, (await CheckOfAsync(slotId)).Status);
 
-        // Nothing has told the organizers yet, so at the deadline the backup waits.
-        Assert.Equal(0, (await RunBackupsAsync(year, "2463-12-17T15:00:00Z")).Used);
+        // The author won't add it, and an organizer lets it through anyway.
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+        await PostBlurbFormAsync(organizer, $"/manage/entries/{slotId}", "decide", slotId, new() { ["Decision"] = "AnnounceAnyway" });
+        Assert.Equal(BlurbStatus.Waived, (await CheckOfAsync(slotId)).Status);
+        Assert.DoesNotContain("Not posted automatically until its blurb check passes.", await organizer.GetPageAsync($"/manage/social?year={year}&day=17"));
 
-        // They hear at 10:30 AM Eastern, and the backup takes the spot an hour later.
-        await RunAsync(year, "2463-12-17T15:30:00Z");
-        var standingBy = await fixture.WaitForEmailAsync(Organizers, "C# Advent, December 17: a backup is standing by for a post without the blurb", containing: Sample("without-blurb", year));
-        Assert.Contains("They take the spot at 11:30 AM Eastern on December 17", standingBy.Text);
-
-        // They're told once.
-        Assert.Equal(0, (await RunAsync(year, "2463-12-17T15:45:00Z")).Emailed);
-        Assert.Equal(0, (await RunBackupsAsync(year, "2463-12-17T16:29:00Z")).Used);
-        Assert.Equal(1, (await RunBackupsAsync(year, "2463-12-17T16:30:00Z")).Used);
-        await using var db = await fixture.CreateDbContextAsync();
-        Assert.Equal("Di Backup", (await db.Slots.SingleAsync(s => s.Id == slotId, CancellationToken)).AuthorName);
+        // So the deadline passes without telling the organizers it's still missing.
+        Assert.Equal(0, (await RunAsync(year, "2463-12-17T15:00:00Z")).Emailed);
+        Assert.Equal(0, await QueuedForOrganizersAsync("blurb-deadline", Sample("without-blurb", year)));
+        Assert.Equal(BlurbStatus.Waived, (await CheckOfAsync(slotId)).Status);
     }
 
     [Fact]
@@ -141,11 +127,10 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
         Assert.Contains("C# Advent blurb: missing. It doesn&#x27;t say the post is part of the 2464 C# Advent calendar.", page);
         Assert.Contains("Until your day starts, this is only for you.", page);
 
-        // Before the reveal it's only information: no email, no backups.
+        // Before the reveal it's only information: no email.
         await using var db = await fixture.CreateDbContextAsync();
         Assert.Equal(BlurbStatus.Missing, (await db.BlurbChecks.SingleAsync(c => c.SlotId == slotId, CancellationToken)).Status);
         Assert.True((await db.BlurbSelfChecks.SingleAsync(c => c.SlotId == slotId, CancellationToken)).AskedClaude);
-        Assert.False(await db.BackupOffers.AnyAsync(o => o.SlotId == slotId, CancellationToken));
         Assert.Equal(0, await fixture.CountEmailsAsync("blurb-ann-2464@example.com", "Please add the C# Advent blurb"));
 
         // Someone else's spot is a 404.
@@ -206,9 +191,6 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
         return await db.Slots.Where(s => s.SeasonYear == year && s.Day == day && s.Part == 1).Select(s => s.Id).SingleAsync(CancellationToken);
     }
 
-    private static async Task JoinBackupsAsync(HttpClient backup, int year, string name) =>
-        Assert.Equal(HttpStatusCode.Redirect, (await backup.PostFormAsync($"/backups/{year}", "backup", new() { ["Form.Name"] = name, ["Form.AgreeToTerms"] = "true" })).StatusCode);
-
     /// <summary>
     /// How many of the organizers' emails of this kind about this post are queued. Each run has queued what it sends by the
     /// time it returns. Counting what MailPit got would wait for the organizers' queue to empty, which other tests keep
@@ -227,8 +209,6 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
     }
 
     private async Task<BlurbRun> RunAsync(int year, string at) => (await RunAsync<BlurbRun>("blurbs", year, at))!;
-
-    private async Task<BackupRun> RunBackupsAsync(int year, string at) => (await RunAsync<BackupRun>("backups", year, at))!;
 
     private async Task<T?> RunAsync<T>(string what, int year, string at)
     {
@@ -259,22 +239,10 @@ public sealed partial class BlurbDecisionTests(AppHostFixture fixture)
         return await organizer.PostAsync($"/manage/blurbs/{action}", new FormUrlEncodedContent(fields), CancellationToken);
     }
 
-    private static Dictionary<string, string> Accept(string name, string postUrl) => new()
-    {
-        ["Form.AuthorName"] = name,
-        ["Form.PostTitle"] = "A post with the blurb",
-        ["Form.PostUrl"] = postUrl,
-    };
-
     private static string Sample(string name, int year) => $"https://samples.csadvent.test/{name}?year={year}";
 
     private static string Token(string page) => System.Net.WebUtility.HtmlDecode(AntiforgeryToken().Match(page).Groups["token"].Value);
 
-    [GeneratedRegex(@"/backups/offers/\d+")]
-    private static partial Regex OfferLink();
-
     [GeneratedRegex("<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"(?<token>[^\"]+)\"")]
     private static partial Regex AntiforgeryToken();
-
-    private sealed record BackupRun(int Asked, int Used, int Withdrawn, int Exhausted);
 }

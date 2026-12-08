@@ -182,12 +182,12 @@ public sealed class EmailComposerTests
         using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
 
         var sent = await CreateComposer(new FailingSender(), loggerFactory)
-            .TrySendAsync(Content with { Kind = "backup-ask" }, new EmailRecipient("ada@example.com", "Ada"), "slot 12", TestContext.Current.CancellationToken);
+            .TrySendAsync(Content with { Kind = "claim-received" }, new EmailRecipient("ada@example.com", "Ada"), "slot 12", TestContext.Current.CancellationToken);
 
         Assert.False(sent);
         var entry = Assert.Single(logs.Composer);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal("Couldn't queue the backup-ask email (slot 12)", entry.Message);
+        Assert.Equal("Couldn't queue the claim-received email (slot 12)", entry.Message);
         Assert.IsType<InvalidOperationException>(entry.Exception);
         Assert.DoesNotContain("ada@example.com", entry.Message, StringComparison.OrdinalIgnoreCase);
     }

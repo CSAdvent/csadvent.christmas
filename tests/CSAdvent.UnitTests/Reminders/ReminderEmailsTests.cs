@@ -25,13 +25,19 @@ public sealed class ReminderEmailsTests
     }
 
     [Theory]
-    [InlineData(7, false)]
-    [InlineData(5, false)]
-    [InlineData(3, false)]
-    [InlineData(2, true)]
-    [InlineData(1, true)]
-    public void OnlyTheLastRemindersWarnAboutBackupPosters(int daysBefore, bool warns) =>
-        Assert.Equal(warns, Text(ReminderEmails.PostLinkMissing(Reminder(daysBefore), Site)).Contains("the backup takes your spot"));
+    [InlineData(7)]
+    [InlineData(5)]
+    [InlineData(3)]
+    [InlineData(2)]
+    [InlineData(1)]
+    public void EveryReminderIsTheSameEmailAndOffersToDropOut(int daysBefore)
+    {
+        var email = ReminderEmails.PostLinkMissing(Reminder(daysBefore), Site);
+
+        Assert.Equal("post-link-reminder", email.Kind);
+        Assert.Contains("page as soon as you can, so someone else can take your day.", Text(email));
+        Assert.DoesNotContain("backup", Text(email));
+    }
 
     [Theory]
     [InlineData(10, 0, "10 AM")]
@@ -44,7 +50,8 @@ public sealed class ReminderEmailsTests
         Assert.Equal($"Today's your C# Advent day: add your post's link by {announced} Eastern", email.Subject);
         Assert.Contains("today is your C# Advent day, December 10, 2026 (post 2)", Text(email));
         Assert.Contains($"at {announced} Eastern", Text(email));
-        Assert.Contains("a backup poster can take your spot", Text(email));
+        Assert.Contains("so someone else can fill in your day", Text(email));
+        Assert.DoesNotContain("backup", Text(email));
         Assert.Equal("https://csadvent.christmas/my-spots", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
     }
 

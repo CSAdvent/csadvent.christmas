@@ -24,7 +24,6 @@ public sealed record RetrospectiveInput(
     Func<DateTimeOffset, DateOnly> LocalDate,
     int Requests,
     int RequestsFirstDay,
-    int BackupsSteppedIn,
     IReadOnlyList<PlatformPosts> SocialPosts);
 
 /// <summary>
@@ -85,7 +84,6 @@ public static class RetrospectiveCalculator
             bySeasonsWritten.Count == 0
                 ? []
                 : [.. Enumerable.Range(1, bySeasonsWritten.Max()).Select(count => new SeasonsWritten(count, bySeasonsWritten.Count(c => c == count)))],
-            input.BackupsSteppedIn,
             input.Requests,
             input.RequestsFirstDay,
             input.Hits.Count(h => h.Kind is EntryHitKind.View),

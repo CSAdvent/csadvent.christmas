@@ -4,7 +4,7 @@ namespace CSAdvent.Web.Email;
 
 /// <summary>
 /// Wraps the transport so no optional email is ever sent to an address that unsubscribed (<see cref="IEmailOptOutList"/>),
-/// whichever feature sends it. A skipped email counts as sent, so nothing retries it. Emails about a spot, request or backup
+/// whichever feature sends it. A skipped email counts as sent, so nothing retries it. Emails about a spot or request
 /// offer the recipient signed up for (<see cref="OutgoingEmail.Transactional"/>) and the organizers' inbox are never skipped.
 /// </summary>
 public sealed partial class OptOutAwareEmailSender(IEmailSender inner, EmailOptOutLinks links, IServiceScopeFactory scopeFactory, ILogger<OptOutAwareEmailSender> logger)

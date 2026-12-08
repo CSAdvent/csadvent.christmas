@@ -32,10 +32,6 @@ public static class PastAuthorEmails
                     "Pick a day in December, claim it, and write a post about C#. Two posts go up each day from December 1 to 25, " +
                     "and spots go quickly."),
                 Button("Claim a day", $"{root}/?via=email"),
-                Paragraph(
-                    "Can't commit to a day? Join the ",
-                    Link("backup list", string.Create(CultureInfo.InvariantCulture, $"{root}/backups/{year}")),
-                    " and fill in if an author drops out."),
                 Paragraph("Thanks,", EmailSpan.LineBreak, "Matt and Calvin, the C# Advent organizers"),
             ],
             Reason = "You're getting this email because you've written for C# Advent before.",

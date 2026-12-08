@@ -17,7 +17,7 @@ public enum BlurbStatus
 
     /// <summary>
     /// No link back near the top of a page that's clearly the post, Claude says the blurb is missing, or an organizer said so.
-    /// Its author is emailed and a backup poster is lined up.
+    /// Its author is emailed, and it isn't announced until it has the blurb or an organizer lets it through.
     /// </summary>
     Missing,
 
@@ -80,7 +80,7 @@ public sealed class BlurbCheck
 
     public DateTimeOffset? DecidedAt { get; set; }
 
-    /// <summary>"Use a backup": the next backup who accepts takes the spot straight away rather than at the deadline.</summary>
+    /// <summary>When an organizer chose "Use a backup". The backup posters are gone, so nothing sets or reads it; the column goes after the December schema freeze.</summary>
     public DateTimeOffset? BackupRequestedAt { get; set; }
 
     // Who has been told, so each email goes once per state.

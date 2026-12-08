@@ -56,11 +56,6 @@ public sealed class TodayTests(AppHostFixture fixture)
             await db.SaveChangesAsync(CancellationToken);
         }
 
-        // Pip's link is still missing on the day, so a backup has been asked.
-        using var backup = await fixture.SignInAsync("digest-bo-2603", 260301, "Bo Digest");
-        Assert.Equal(HttpStatusCode.Redirect, (await backup.PostFormAsync($"/backups/{year}", "backup", new() { ["Form.Name"] = "Bo Digest", ["Form.AgreeToTerms"] = "true" })).StatusCode);
-        await RunAsync("backups", year, "2603-12-06T12:00:00Z");
-
         // Not before 8 AM, then once.
         Assert.Equal(0, await RunDigestAsync(year, "2603-12-06T12:59:00Z"));
         Assert.Equal(1, await RunDigestAsync(year, "2603-12-06T13:00:00Z"));
@@ -70,7 +65,7 @@ public sealed class TodayTests(AppHostFixture fixture)
         Assert.Contains("Today, December 6:", digest.Text);
         Assert.Contains("- Post 1: Dora Digest, Digest day six (https://example.com/digest-2603-six). Ready. Blurb not checked yet.", digest.Text);
         Assert.Contains("- Needs attention: Post 2: Pip Pending. No post yet.", digest.Text);
-        Assert.Contains("- December 6, post 2: Bo Digest has been asked, and has until 11:00 AM Eastern on December 6 to answer.", digest.Text);
+        Assert.DoesNotContain("Backup posters", digest.Text);
         Assert.Contains("- December 6, post 1 on X: failed (", digest.Text);
         Assert.Contains("Test failure 2603", digest.Text);
         Assert.Contains("Requests waiting:", digest.Text);

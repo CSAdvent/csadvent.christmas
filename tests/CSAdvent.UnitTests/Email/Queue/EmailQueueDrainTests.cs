@@ -220,7 +220,7 @@ public sealed class EmailQueueDrainTests
     [Fact]
     public async Task AFailedSendIsTriedAgainWithBackoffThenGivenUp()
     {
-        var failing = _store.Add(Now, kind: "backup-ask-dropped", reference: "backup-offer:7");
+        var failing = _store.Add(Now, kind: "announcement", reference: "announcement:7");
         _transport.Fail = email => email.Subject == failing.Subject ? new IOException("Connection reset") : null;
 
         var waits = new List<TimeSpan>();
@@ -243,7 +243,7 @@ public sealed class EmailQueueDrainTests
         Assert.Equal(1, (await Drain().RunAsync(CancellationToken)).Failed);
         Assert.Equal(QueuedEmailStatus.Failed, failing.Status);
         Assert.Equal(6, failing.Attempts);
-        Assert.Equal([new UndeliveredEmail(failing.Id, "backup-ask-dropped", "backup-offer:7", QueuedEmailStatus.Failed)], _handler.Told);
+        Assert.Equal([new UndeliveredEmail(failing.Id, "announcement", "announcement:7", QueuedEmailStatus.Failed)], _handler.Told);
         Assert.Equal(6, _transport.Attempts.Count);
     }
 

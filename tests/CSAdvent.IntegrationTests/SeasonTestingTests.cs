@@ -32,7 +32,6 @@ public sealed partial class SeasonTestingTests(AppHostFixture fixture)
         Assert.Contains("You're invited to test C# Advent.", await tester.GetStringAsync("/about", CancellationToken));
         Assert.DoesNotContain("test C# Advent", await stranger.GetStringAsync("/about", CancellationToken));
         Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/claim/{TestYear}/20/1", CancellationToken)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"/backups/{TestYear}", CancellationToken)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/cards/{TestYear}.jpg", CancellationToken)).StatusCode);
 
         var claimed = await tester.PostFormAsync($"/claim/{TestYear}/20/1", "claim", new()
@@ -226,7 +225,7 @@ public sealed partial class SeasonTestingTests(AppHostFixture fixture)
 
         var ran = await organizer.PostFormAsync(Page, "run", []);
 
-        // The blurb check ran first, as the worker's does (#162), so the reminders and backups saw its answer.
+        // The blurb check ran first, as the worker's does (#162), so the reminders saw its answer.
         Assert.Equal($"{Page}?done=ran", TestBrowser.PathOf(ran.Headers.Location!));
         Assert.Contains("The test season&#x27;s posts have been checked for the blurb", await organizer.GetStringAsync($"{Page}?done=ran", CancellationToken));
         await using (var db = await fixture.CreateDbContextAsync())

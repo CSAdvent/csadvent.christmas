@@ -2,7 +2,6 @@ using System.Threading.RateLimiting;
 using CSAdvent.Web.Announcements;
 using CSAdvent.Web.Auth;
 using CSAdvent.Web.Authors;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Cards;
@@ -218,13 +217,6 @@ builder.Services.AddScoped<BlurbCheckService>();
 builder.Services.AddScoped<BlurbSelfCheckService>();
 builder.Services.AddScoped<BlurbQueries>();
 
-builder.Services.AddOptions<BackupOptions>()
-    .BindConfiguration(BackupOptions.SectionName)
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
-builder.Services.AddScoped<BackupService>();
-builder.Services.AddScoped<IUndeliveredEmailHandler, BackupAskUndelivered>();
-builder.Services.AddScoped<BackupListService>();
 builder.Services.AddScoped<ReminderService>();
 
 // The organizers' Today panel on /manage, and their morning digest, a step of the reminders' worker (#171).
@@ -258,7 +250,7 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
-// Deletes each season's requests, backup list and non-authors' emails on February 1 after it, as the privacy page promises.
+// Deletes each season's requests, its old backup list and non-authors' emails on February 1 after it, as the privacy page promises.
 builder.Services.AddScoped<ContactRetention>();
 if (builder.Configuration.GetValue("Retention:DeleteInBackground", defaultValue: true))
 {
@@ -315,7 +307,6 @@ app.MapEmailPreviews();
 app.MapEmailQueue();
 app.MapReminders();
 app.MapEmailOptOuts();
-app.MapBackups();
 app.MapClaims();
 app.MapBlurbs();
 app.MapEntries();

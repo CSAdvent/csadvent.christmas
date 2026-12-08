@@ -110,7 +110,7 @@ public sealed class SocialService(
                     platform,
                     accounts.Value))],
                 posted,
-                checks is null ? null : checks.GetValueOrDefault(s.Id, new BlurbState(BlurbStatus.Waiting, null, now, null, null, false)))
+                checks is null ? null : checks.GetValueOrDefault(s.Id, new BlurbState(BlurbStatus.Waiting, null, now, null, null)))
             {
                 Summary = s.Summary,
                 IsTimeTravel = late.Contains(s.Id),

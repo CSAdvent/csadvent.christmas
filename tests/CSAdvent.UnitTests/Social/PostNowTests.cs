@@ -54,7 +54,7 @@ public sealed class PostNowTests
     [InlineData(BlurbStatus.CouldNotCheck, false)]
     public void OnlyOnceItsBlurbCheckPassesOrIsLetThrough(BlurbStatus status, bool canPost)
     {
-        var blurb = new BlurbState(status, null, DateTimeOffset.UnixEpoch, null, null, false);
+        var blurb = new BlurbState(status, null, DateTimeOffset.UnixEpoch, null, null);
 
         Assert.Equal(canPost, SocialPostingService.CanPostNow(Day(), Entry(blurb), Facebook()));
     }

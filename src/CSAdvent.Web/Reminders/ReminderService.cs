@@ -90,7 +90,7 @@ public sealed class ReminderService(
             return 0;
         }
 
-        // Spots still without a link on their day. One a backup took has the backup's link, or is the backup's to fill in.
+        // Spots still without a link on their day.
         var slots = await db.Slots
             .AsNoTracking()
             .Where(s => s.SeasonYear == year && s.Day == day && s.AuthorName != null && s.PostUrl == null && s.Contact != null)

@@ -49,12 +49,6 @@ public static partial class BlurbEndpoints
             return Results.LocalRedirect(Back(form.ReturnUrl, form.SlotId, "decided"));
         });
 
-        group.MapPost("/backup", async ([FromForm] BlurbForm form, HttpContext context, BlurbCheckService blurbs, TimeProvider clock, CancellationToken cancellationToken) =>
-        {
-            await blurbs.UseBackupAsync(form.SlotId, Organizer(context), clock.GetUtcNow(), cancellationToken);
-            return Results.LocalRedirect(Back(form.ReturnUrl, form.SlotId, "backup"));
-        });
-
         if (app.Environment.IsDevelopment())
         {
             // Development only: runs the checks as if it were the given time. With dry-run mode and the sample pages, nothing

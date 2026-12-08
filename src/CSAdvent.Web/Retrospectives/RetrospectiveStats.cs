@@ -12,8 +12,7 @@ namespace CSAdvent.Web.Retrospectives;
 /// <param name="Authors">Different authors this season.</param>
 /// <param name="FirstTimeAuthors">This season's authors who'd never written for C# Advent before.</param>
 /// <param name="AuthorsBySeasonsWritten">This season's authors by how many seasons they've written for, this one included.</param>
-/// <param name="BackupsSteppedIn">Spots a backup poster took (only known until the season's contact details are deleted).</param>
-/// <param name="Requests">Requests for spots (likewise).</param>
+/// <param name="Requests">Requests for spots (only known until the season's contact details are deleted).</param>
 /// <param name="RequestsFirstDay">Requests in the first 24 hours after sign-ups opened.</param>
 /// <param name="Views">Visits to the season's entry pages, only counted until October 2026, when our links started going straight
 /// to the posts.</param>
@@ -31,7 +30,6 @@ public sealed record RetrospectiveStats(
     int Authors,
     int FirstTimeAuthors,
     IReadOnlyList<SeasonsWritten> AuthorsBySeasonsWritten,
-    int BackupsSteppedIn,
     int Requests,
     int RequestsFirstDay,
     int Views,

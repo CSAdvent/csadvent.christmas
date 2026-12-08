@@ -5,7 +5,7 @@ namespace CSAdvent.Web.Jobs;
 
 /// <summary>
 /// Goes through a job step's spots one at a time, so one that throws doesn't stop the rest (#147): a post whose page the
-/// checker can't read, say, would otherwise stop every blurb check, daily email, last call and backup ask for the two days
+/// checker can't read, say, would otherwise stop every blurb check, daily email and last call for the two days
 /// it's checked.
 /// </summary>
 public static class EachSpot

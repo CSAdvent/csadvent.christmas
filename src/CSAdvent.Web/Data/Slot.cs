@@ -53,9 +53,9 @@ public sealed class Slot
     public SlotContact? Contact { get; set; }
 
     /// <summary>
-    /// When the spot's author dropped out (or an organizer released it). While the spot stays open, the backup posters are
-    /// asked to fill it. Says nothing about who dropped out: they're never named. Cleared whenever the spot gets an author
-    /// again (#188), and always empty while it has one (<c>ck_slots_author_not_dropped_out</c>, #245).
+    /// When the spot's author dropped out (or an organizer released it). The spot is open again for anyone to claim. Says
+    /// nothing about who dropped out: they're never named. Cleared whenever the spot gets an author again (#188), and always
+    /// empty while it has one (<c>ck_slots_author_not_dropped_out</c>, #245).
     /// </summary>
     public DateTimeOffset? DroppedOutAt { get; set; }
 

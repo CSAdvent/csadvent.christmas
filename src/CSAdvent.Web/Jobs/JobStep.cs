@@ -22,7 +22,7 @@ public enum JobHealth
 }
 
 /// <summary>
-/// One step of a background job, such as the reminders or the backup asks (#172): what /manage and the logs call it, and how
+/// One step of a background job, such as the reminders or the blurb check (#172): what /manage and the logs call it, and how
 /// often it runs. Each step's runs are recorded on their own (<see cref="JobRuns"/>), so one that keeps failing shows up even
 /// while the rest of its worker carries on (#147).
 /// </summary>

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Data;
@@ -252,91 +251,6 @@ public sealed partial class EmailQueueTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task ABackupAskThatCantBeQueuedAsksTheSameBackupAgain()
-    {
-        const int year = 2385;
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true, season =>
-        {
-            Drop(season, day: 19);
-            season.Substitutes.Add(new Substitute { Name = "Ann Backup", Email = "queue-ann-2385@example.com", SignedUpAt = DateTimeOffset.UtcNow.AddDays(-2) });
-            season.Substitutes.Add(new Substitute { Name = "Bob Backup", Email = "queue-bob-2385@example.com", SignedUpAt = DateTimeOffset.UtcNow.AddDays(-1) });
-        });
-
-        // Ann was never told, through no fault of hers (#149), so she isn't passed over.
-        await using (await RejectQueueingAsync("queue-ann-2385@example.com"))
-        {
-            Assert.Equal(new BackupRun(0, 0, 0, 0), await RunBackupsAsync(year, "2385-12-18T12:00:00Z"));
-            await using var db = await fixture.CreateDbContextAsync();
-            Assert.False(await db.BackupOffers.AnyAsync(o => o.Slot.SeasonYear == year, CancellationToken));
-        }
-
-        Assert.Equal(new BackupRun(1, 0, 0, 0), await RunBackupsAsync(year, "2385-12-18T12:15:00Z"));
-        await fixture.WaitForEmailAsync("queue-ann-2385@example.com", "Can you fill in on C# Advent, December 19?");
-        Assert.Equal(0, await fixture.CountEmailsAsync("queue-bob-2385@example.com", "Can you fill in on C# Advent, December 19?"));
-    }
-
-    [Fact]
-    public async Task ABackupAskTheQueueGivesUpOnAsksTheNextBackupStraightAway()
-    {
-        const int year = 2386;
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true, season =>
-        {
-            Drop(season, day: 20);
-            season.Substitutes.Add(new Substitute { Name = "Cy Backup", Email = "queue-cy-2386@example.com", SignedUpAt = DateTimeOffset.UtcNow.AddDays(-2) });
-            season.Substitutes.Add(new Substitute { Name = "Di Backup", Email = "queue-di-2386@example.com", SignedUpAt = DateTimeOffset.UtcNow.AddDays(-1) });
-        });
-
-        Assert.Equal(new BackupRun(1, 0, 0, 0), await RunBackupsAsync(year, "2386-12-19T12:00:00Z"));
-        await fixture.WaitForEmailAsync("queue-cy-2386@example.com", "Can you fill in on C# Advent, December 20?");
-        await fixture.WaitForQueueAsync("queue-cy-2386@example.com");
-
-        // Cy's ask goes unsent (#149): it's still waiting when its time runs out. Instead of the spot waiting out Cy's four
-        // hours, Di is asked as soon as the queue gives up on it.
-        await using (var db = await fixture.CreateDbContextAsync())
-        {
-            var ask = await db.EmailOutbox.SingleAsync(e => e.ToAddress == "queue-cy-2386@example.com", CancellationToken);
-            await db.EmailOutbox.Where(e => e.Id == ask.Id).ExecuteUpdateAsync(
-                e => e.SetProperty(x => x.Status, QueuedEmailStatus.Pending)
-                    .SetProperty(x => x.SentAt, (DateTimeOffset?)null)
-                    .SetProperty(x => x.FinishedAt, (DateTimeOffset?)null)
-                    .SetProperty(x => x.NextAttemptAt, DateTimeOffset.UtcNow.AddHours(1))
-                    .SetProperty(x => x.SendBefore, DateTimeOffset.UtcNow.AddSeconds(-1)),
-                CancellationToken);
-        }
-
-        await fixture.WaitForEmailAsync("queue-di-2386@example.com", "Can you fill in on C# Advent, December 20?");
-        await using (var db = await fixture.CreateDbContextAsync())
-        {
-            Assert.Equal(QueuedEmailStatus.Expired, (await db.EmailOutbox.SingleAsync(e => e.ToAddress == "queue-cy-2386@example.com", CancellationToken)).Status);
-            var cy = await db.BackupOffers.SingleAsync(o => o.Substitute.Email == "queue-cy-2386@example.com", CancellationToken);
-            Assert.True(cy.ExpiresAt <= DateTimeOffset.UtcNow, "Cy's time to answer should have ended when the ask was given up on.");
-        }
-    }
-
-    [Fact]
-    public async Task NoBackupsLeftIsToldAgainIfItCouldntBeQueued()
-    {
-        const int year = 2387;
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true, season => Drop(season, day: 21));
-        int slotId;
-        await using (var db = await fixture.CreateDbContextAsync())
-        {
-            slotId = await db.Slots.Where(s => s.SeasonYear == year && s.Day == 21 && s.Part == 1).Select(s => s.Id).SingleAsync(CancellationToken);
-        }
-
-        // The record of telling them goes when the email can't be queued (#149), so the next run tells them.
-        await using (await RejectQueueingAsync("%December 21, 2387%"))
-        {
-            Assert.Equal(new BackupRun(0, 0, 0, 0), await RunBackupsAsync(year, "2387-12-20T12:00:00Z"));
-            await using var db = await fixture.CreateDbContextAsync();
-            Assert.False(await db.SentReminders.AnyAsync(r => r.SlotId == slotId && r.Kind == ReminderKind.AdminBackupsExhausted, CancellationToken));
-        }
-
-        Assert.Equal(new BackupRun(0, 0, 0, 1), await RunBackupsAsync(year, "2387-12-20T12:15:00Z"));
-        await fixture.WaitForEmailAsync("hello@csadvent.christmas", "No backup poster for C# Advent, December 21", containing: "December 21, 2387");
-    }
-
-    [Fact]
     public async Task ABlurbAlertThatCouldntBeQueuedIsSentByALaterRun()
     {
         const int year = 2388;
@@ -362,12 +276,6 @@ public sealed partial class EmailQueueTests(AppHostFixture fixture)
 
         await RunBlurbsAsync(year, "2388-12-18T05:45:00Z");
         await fixture.WaitForEmailAsync("hello@csadvent.christmas", "C# Advent, December 18: a post's blurb needs your decision", containing: postUrl);
-    }
-
-    private static void Drop(Season season, int day)
-    {
-        var slot = season.Slots.Single(s => s.Day == day && s.Part == 1);
-        slot.DroppedOutAt = DateTimeOffset.UtcNow.AddDays(-1);
     }
 
     private static QueuedEmail Queued(string to, string subject, string kind, EmailPriority priority, DateTimeOffset now) => new()
@@ -413,14 +321,6 @@ public sealed partial class EmailQueueTests(AppHostFixture fixture)
             ["__RequestVerificationToken"] = token,
             ["Id"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         }), CancellationToken);
-
-    private async Task<BackupRun> RunBackupsAsync(int year, string at)
-    {
-        using var client = fixture.CreateWebClient();
-        var response = await client.PostAsync($"/dev/backups/run?year={year}&at={Uri.EscapeDataString(at)}", null, CancellationToken);
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<BackupRun>(CancellationToken))!;
-    }
 
     private async Task RunBlurbsAsync(int year, string at)
     {
@@ -529,8 +429,6 @@ public sealed partial class EmailQueueTests(AppHostFixture fixture)
 
     [GeneratedRegex("<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"(?<token>[^\"]+)\"")]
     private static partial Regex AntiforgeryToken();
-
-    private sealed record BackupRun(int Asked, int Used, int Withdrawn, int Exhausted);
 
     private sealed class RecordingTransport : IEmailSender
     {

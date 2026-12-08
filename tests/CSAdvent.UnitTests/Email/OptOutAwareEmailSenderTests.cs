@@ -1,5 +1,4 @@
 using CSAdvent.Web.Announcements;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Claims;
 using CSAdvent.Web.Content;
@@ -82,10 +81,10 @@ public sealed class OptOutAwareEmailSenderTests
     }
 
     [Fact]
-    public void EmailsAboutSpotsRequestsAndBackupOffersAreTransactionalAndTheRestAreOptional()
+    public void EmailsAboutSpotsAndRequestsAreTransactionalAndTheRestAreOptional()
     {
         var claim = new ClaimEmailDetails(42, "Ada", "ada@example.com", "ada", null, null, 2026, 3, 1, 2);
-        var spot = new BackupSpot(2026, 12, 2, 2);
+        var spot = new BlurbSpot(2026, 12, 2, 2);
         var postClaim = new PostClaimEmailDetails(7, "ada", "Ada", null, 2019, 12, 2, 2, "Title", "Ada");
         var postLinks = new PostLinkEmailDetails(9, "ada", "Ada", null, [new PostLinkEmailChange(2019, 12, 2, 2, "Title", "https://old.example.com", "https://new.example.com")]);
 
@@ -98,13 +97,6 @@ public sealed class OptOutAwareEmailSenderTests
                 ClaimEmails.Declined(claim, ClaimDeclineReason.SpotTaken, Site),
                 ClaimEmails.Declined(claim, ClaimDeclineReason.SeasonFull, Site),
                 ClaimEmails.Declined(claim, ClaimDeclineReason.NotApproved, Site),
-                BackupEmails.SignedUp("Grace", 2026, 1, Site),
-                BackupEmails.Ask("Grace", spot, BackupReason.DroppedOut, "1 PM", "https://csadvent.christmas/backups/offers/1", Site),
-                BackupEmails.YoureOn("Grace", spot, "Post", Site),
-                BackupEmails.NotNeeded("Grace", spot, Site),
-                BackupEmails.Replaced("Ada", spot, Site),
-                BackupEmails.Ask("Grace", spot, BackupReason.BlurbMissing, "1 AM", "https://csadvent.christmas/backups/offers/1", Site, "10 AM"),
-                BackupEmails.Replaced("Ada", spot, Site, BackupReason.BlurbMissing),
                 BlurbEmails.Missing("Ada", new BlurbPost(1, spot, "Post", "https://example.com/post", "10 AM"), "It's missing.", Site),
                 PostClaimEmails.Approved(postClaim, Site),
                 PostClaimEmails.Declined(postClaim, Site),
@@ -123,7 +115,7 @@ public sealed class OptOutAwareEmailSenderTests
                 ReminderEmails.DailyForReaders(3, [], Site, "https://csadvent.christmas/emails/announcements/daily-posts/stop?token=abc"),
 
                 // To the organizers' inbox, which is never skipped and gets no unsubscribe link.
-                BlurbEmails.BackupStandingBy(new BlurbPost(1, spot, "Post", "https://example.com/post", "10 AM"), new BlurbBackup("Grace", "Hers", "https://example.com/hers"), "It's missing.", "10 AM", Site),
+                BlurbEmails.DeadlinePassed(new BlurbPost(1, spot, "Post", "https://example.com/post", "10 AM"), Site),
                 EmailCatalog.Find("morning-digest")!.Sample(Site),
                 EmailCatalog.Find("dead-links-found")!.Sample(Site),
             ],

@@ -1,7 +1,6 @@
 @page "/my-spots"
 @attribute [Authorize]
 @using CSAdvent.Web.Auth
-@using CSAdvent.Web.Backups
 @using CSAdvent.Web.Blurbs
 @using CSAdvent.Web.Components.Contributors
 @using CSAdvent.Web.Components.Manage
@@ -11,8 +10,6 @@
 @inject PostClaimService PostClaims
 @inject PostLinkService PostLinks
 @inject BlurbQueries Blurbs
-@inject BackupListService BackupList
-@inject SeasonAdminService Seasons
 @inject Microsoft.Extensions.Options.IOptions<SiteOptions> Site
 
 <PageTitle>My spots · C# Advent</PageTitle>
@@ -127,19 +124,6 @@
                 </li>
             }
         </ul>
-    }
-
-    @if (_backups.Count > 0)
-    {
-        <section class="mt-12 max-w-3xl">
-            <h2 class="text-xl font-semibold text-slate-900">Backup posters</h2>
-            <div class="mt-4 flex flex-col gap-3">
-                @foreach (var standing in _backups)
-                {
-                    <BackupStanding Standing="standing" />
-                }
-            </div>
-        </section>
     }
 
     @if (_history.Count > 0)
@@ -263,7 +247,6 @@
     private IReadOnlyList<ClaimablePost> _pendingPosts = [];
     private IReadOnlyList<ClaimablePost> _found = [];
     private PostLinkReview? _pendingLinks;
-    private List<MyBackups> _backups = [];
     private string? _suggestedName;
 
     /// <summary>A search for older posts by author name.</summary>
@@ -305,26 +288,6 @@
         _pendingPosts = await PostClaims.GetPendingAsync(user.GetContributorId() ?? 0);
         _found = await PostClaims.SearchAsync(user.GetContributorId() ?? 0, Find);
         _pendingLinks = await PostLinks.GetPendingAsync(user.GetContributorId() ?? 0);
-
-        // The backup lists they're on, and those of their seasons and the current one, where there's an ask to answer, a place,
-        // or a list to join.
-        var years = _overview.Spots.Select(s => s.Year)
-            .Concat(_overview.PendingRequests.Select(r => r.Year))
-            .Concat(await BackupList.GetListYearsAsync(user.GetContributorId() ?? 0))
-            .ToHashSet();
-        if (await Seasons.GetCurrentYearAsync() is { } current)
-        {
-            years.Add(current);
-        }
-
-        foreach (var year in years.Order())
-        {
-            if (await BackupList.GetMineAsync(user.GetContributorId() ?? 0, year) is { } standing
-                && (standing.Offers.Count > 0 || standing.Membership is not null || standing.Availability is BackupSignupAvailability.Open))
-            {
-                _backups.Add(standing);
-            }
-        }
 
         // Their name is the likeliest search, until they've searched for something else.
         _suggestedName = user.GetDisplayName();

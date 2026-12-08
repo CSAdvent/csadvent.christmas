@@ -1,5 +1,5 @@
-@* The organizers' day (#171): today's and tomorrow's spots with their posts, blurb checks and announcements, the backups being
-   asked or standing by, what failed, and what's waiting. The morning digest (MorningDigest) emails the same each morning. *@
+@* The organizers' day (#171): today's and tomorrow's spots with their posts, blurb checks and announcements, what failed,
+   and what's waiting. The morning digest (MorningDigest) emails the same each morning. *@
 @using System.Globalization
 @using CSAdvent.Web.Data
 @using CSAdvent.Web.Email
@@ -30,7 +30,7 @@
         <p class="mt-4 max-w-3xl text-slate-600">
             @(Year is { } year
                 ? $"C# Advent {year} has no days today or tomorrow."
-                : "No C# Advent days today or tomorrow. From November 30, and in a rehearsal, this shows the day's spots, their posts and the backups.")
+                : "No C# Advent days today or tomorrow. From November 30, and in a rehearsal, this shows the day's spots and their posts.")
         </p>
     }
 
@@ -139,28 +139,6 @@
                         </table>
                     </div>
                 }
-            }
-
-            @if (season.Backups.Count > 0)
-            {
-                <h4 class="mt-6 font-semibold text-slate-900">Backup posters</h4>
-                <ul class="mt-2 flex flex-col gap-1 text-sm text-slate-700">
-                    @foreach (var backup in season.Backups)
-                    {
-                        <li>
-                            @* Each part starts with its own space, because Razor drops the whitespace between them. *@
-                            <a href="manage/entries/@backup.SlotId" class="font-medium text-slate-900 hover:underline">@season.Spot(backup.Day, backup.Part)</a>
-                            @if (backup.StandingBy)
-                            {
-                                <span>@($": {backup.Name} is standing by to take the spot.")</span>
-                            }
-                            else
-                            {
-                                <span>@($": {backup.Name} has been asked, and has until ")<LocalTime Value="backup.ExpiresAt" /> to answer.</span>
-                            }
-                        </li>
-                    }
-                </ul>
             }
 
             @if (season.FailedPosts.Count > 0)

@@ -182,7 +182,7 @@
                                 <details class="mt-1 text-sm text-slate-600">
                                     <summary class="cursor-pointer text-advent-700">What this means</summary>
                                     Things happen, and sometimes people need to back out. If you can't deliver your post, let the organizers
-                                    know as soon as you can. If your post isn't ready in time, your spot may go to someone on the backup list.
+                                    know as soon as you can, or drop out from your My spots page, so someone else can take the day.
                                 </details>
                             }
                         </span>
@@ -201,9 +201,8 @@
                             This post is part of the <a href="@BlurbRules.SiteUrl" class="text-advent-700 underline">@blurb.Calendar</a>: @blurb.Rest
                         </blockquote>
                         <p class="mt-2 text-slate-600">
-                            @(_slot.IsDayOver
-                                ? "We check every post, and only announce one that has it. Once you have a spot, this example is ready to copy on your My spots page."
-                                : "We check every post, and one without it when it's announced may go to a backup poster. Once you have a spot, this example is ready to copy on your My spots page.")
+                            We check every post, and only announce one that has it. Once you have a spot, this example is ready to copy on your
+                            My spots page.
                         </p>
                     </div>
                 }

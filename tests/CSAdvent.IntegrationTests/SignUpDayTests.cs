@@ -44,31 +44,6 @@ public sealed partial class SignUpDayTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task LeavingTheBackupListTwiceDoesntShowAnError()
-    {
-        const int year = 2313;
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true);
-        using var backup = await fixture.SignInAsync("sud-double", 231301, "Dub Click");
-        await JoinBackupsAsync(backup, year, "Dub Click");
-        var page = await backup.GetPageAsync($"/backups/{year}");
-
-        // A double click: both posts come from the page with the form on it.
-        var fields = new Dictionary<string, string>
-        {
-            ["_handler"] = "leave",
-            ["__RequestVerificationToken"] = Token(page),
-            ["Leave.Confirm"] = "true",
-        };
-        var first = await backup.PostAsync($"/backups/{year}", new FormUrlEncodedContent(fields), CancellationToken);
-        var second = await backup.PostAsync($"/backups/{year}", new FormUrlEncodedContent(fields), CancellationToken);
-
-        Assert.Equal($"/backups/{year}?done=left", TestBrowser.PathOf(first.Headers.Location!));
-        Assert.Equal($"/backups/{year}?done=left", TestBrowser.PathOf(second.Headers.Location!));
-        await using var db = await fixture.CreateDbContextAsync();
-        Assert.False(await db.Substitutes.AnyAsync(s => s.SeasonYear == year, CancellationToken));
-    }
-
-    [Fact]
     public async Task OnePersonCanOnlyHaveAFewRequestsWaiting()
     {
         const int year = 2312;
@@ -122,24 +97,6 @@ public sealed partial class SignUpDayTests(AppHostFixture fixture)
         Assert.Contains("You&#x27;ve asked for a lot of spots in the last hour.", await response.Content.ReadAsStringAsync(CancellationToken));
         await using var check = await fixture.CreateDbContextAsync();
         Assert.Equal(5, await check.ClaimRequests.CountAsync(r => r.Contributor.GithubUserId == 231202, CancellationToken));
-    }
-
-    [Fact]
-    public async Task LeavingAndJoiningTheBackupListAgainOnlyEmailsOnce()
-    {
-        const int year = 2311;
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true);
-        using var backup = await fixture.SignInAsync("sud-yoyo", 231101, "Yo Yo");
-
-        await JoinBackupsAsync(backup, year, "Yo Yo");
-        await fixture.WaitForEmailAsync("sud-yoyo@example.com", $"You're on the C# Advent {year} backup list");
-        await backup.PostFormAsync($"/backups/{year}", "leave", new() { ["Leave.Confirm"] = "true" });
-
-        var rejoined = await JoinBackupsAsync(backup, year, "Yo Yo");
-
-        Assert.Equal($"/backups/{year}?done=rejoined", TestBrowser.PathOf(rejoined.Headers.Location!));
-        Assert.Contains("You&#x27;re back on the list.", await backup.GetPageAsync(TestBrowser.PathOf(rejoined.Headers.Location!)));
-        Assert.Equal(1, await fixture.CountEmailsAsync("sud-yoyo@example.com", $"You're on the C# Advent {year} backup list"));
     }
 
     [Fact]
@@ -326,13 +283,6 @@ public sealed partial class SignUpDayTests(AppHostFixture fixture)
         }
 
         return contributor.PostFormAsync($"/claim/{year}/{day}/{part}", "claim", fields);
-    }
-
-    private static async Task<HttpResponseMessage> JoinBackupsAsync(HttpClient browser, int year, string name)
-    {
-        var response = await browser.PostFormAsync($"/backups/{year}", "backup", new() { ["Form.Name"] = name, ["Form.AgreeToTerms"] = "true" });
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        return response;
     }
 
     private async Task<int> RequestIdAsync(int year, long githubUserId, int day, int part)

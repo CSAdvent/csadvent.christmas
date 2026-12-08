@@ -68,22 +68,12 @@ public sealed class TodayPanelTests : BunitContext
     }
 
     [Fact]
-    public void ListsTheBackupsAndThePostsThatDidntGoOut()
+    public void ListsThePostsThatDidntGoOut()
     {
-        var panel = Render<TodayPanel>(p => p.Add(c => c.Report, SampleReport(SampleSeason(backups:
-        [
-            new(44, 3, 7, 2, "Barbara Liskov", false, Now.AddHours(-1), Now.AddHours(3)),
-            new(42, 4, 6, 2, "Edsger Dijkstra", true, Now.AddHours(-2), Now.AddHours(-1)),
-        ]))));
+        var panel = Render<TodayPanel>(p => p.Add(c => c.Report, SampleReport(SampleSeason())));
 
         var markup = Words(panel.Markup);
-        var backups = panel.Find("h4 + ul").QuerySelectorAll("li").Select(li => Words(li.TextContent)).ToList();
-        Assert.Equal(
-            [
-                "December 7, post 2: Barbara Liskov has been asked, and has until Dec 6, 2026, 11:00 AM Eastern to answer.",
-                "December 6, post 2: Edsger Dijkstra is standing by to take the spot.",
-            ],
-            backups);
+        Assert.DoesNotContain("Backup", markup);
 
         var post = panel.FindAll("a").Single(a => a.TextContent.Contains("did it go out?", StringComparison.Ordinal));
         Assert.Equal("December 5, post 2 on X: did it go out?", post.TextContent.Trim());
@@ -94,13 +84,13 @@ public sealed class TodayPanelTests : BunitContext
     [Fact]
     public void ListsTheFirstFailedEmailsAndLinksToTheQueue()
     {
-        var failed = Enumerable.Range(1, TodayPanel.FailedEmailsShown + 2).Select(id => Failed(id, "backup-ask-missing")).ToList();
+        var failed = Enumerable.Range(1, TodayPanel.FailedEmailsShown + 2).Select(id => Failed(id, "post-link-reminder")).ToList();
 
         var panel = Render<TodayPanel>(p => p.Add(c => c.Report, SampleReport(failedEmails: failed)));
 
         var items = panel.FindAll("h3 + ul li");
         Assert.Equal(TodayPanel.FailedEmailsShown, items.Count);
-        Assert.Equal("Backup ask: no post link yet to reader-1@example.com: The email service answered 503", Words(items[0].TextContent));
+        Assert.Equal("Post link reminder to reader-1@example.com: The email service answered 503", Words(items[0].TextContent));
         Assert.Contains("And 2 more.", panel.Markup);
         Assert.Contains(panel.FindAll("a"), a => a.GetAttribute("href") == "manage/emails/queue" && a.TextContent.Contains("Retry or discard", StringComparison.Ordinal));
     }

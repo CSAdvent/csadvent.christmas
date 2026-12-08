@@ -27,7 +27,7 @@ public static class SearchEndpoints
     /// itself out of results.
     /// </summary>
     public static readonly IReadOnlyList<string> Disallowed =
-        ["/manage", "/my-spots", "/profile", "/claim/", "/backups/", "/random", "/archive/search", "/test-post/", "/test-mode/", "/signin", "/emails/", "/announcements/", "/dev/"];
+        ["/manage", "/my-spots", "/profile", "/claim/", "/random", "/archive/search", "/test-post/", "/test-mode/", "/signin", "/emails/", "/announcements/", "/dev/"];
 
     /// <summary>The public pages that are always there, relative to the base URL.</summary>
     public static readonly IReadOnlyList<string> PublicPages = ["", "archive", "authors", "about", "others", "announcements", "privacy", "terms"];

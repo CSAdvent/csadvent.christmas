@@ -29,7 +29,7 @@ The C# Advent site (csadvent.christmas), replacing the legacy site Matt Groves b
 - **`docs/deployment.md`** is deploying and the one-time Azure, GitHub and credential setup. The README stays a short introduction.
 - **Matt Groves is the founder and always a host**: credit him first (`Site:Organizers`, `Founder: true`).
 
-**Glossary:** a season is keyed by year, with a *slot* (a "spot" in the UI) per day and *part* (1 a day in 2017, 2 since). A *claim request* asks for a spot and an organizer approves it. *Substitutes* are "backup posters". The *blurb* is the line every post from 2026 on must open with, saying it's part of C# Advent and linking back. *Contributors* are people signed in with GitHub; *organizers* are the admins.
+**Glossary:** a season is keyed by year, with a *slot* (a "spot" in the UI) per day and *part* (1 a day in 2017, 2 since). A *claim request* asks for a spot and an organizer approves it. A day without a post lapses, and someone *fills it in* later (`TimeTravel`). The *blurb* is the line every post from 2026 on must open with, saying it's part of C# Advent and linking back. *Contributors* are people signed in with GitHub; *organizers* are the admins.
 
 ## Commands
 
@@ -42,7 +42,7 @@ dotnet tool restore                # Restores dotnet-ef from dotnet-tools.json
 dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Migrations
 ```
 
-**Development-only endpoints:** `/dev/signin?login=...&id=...` (needs `Accounts:DevSignIn`, set by the AppHost in run mode), `/dev/emails` (previews every email), and `POST /dev/{reminders,backups,blurbs,social,social/signups,announcements,digest,links,snapshots}/run?at=…&year=…` (plus `/dev/links/email`), which run a background job as if it were `at`. Locally, social posting and the blurb check are dry runs, fetched pages are samples (`*.csadvent.test`), and Wayback Machine snapshots are a stand-in, so nothing reaches the internet.
+**Development-only endpoints:** `/dev/signin?login=...&id=...` (needs `Accounts:DevSignIn`, set by the AppHost in run mode), `/dev/emails` (previews every email), and `POST /dev/{reminders,blurbs,social,social/signups,announcements,digest,links,snapshots}/run?at=…&year=…` (plus `/dev/links/email`), which run a background job as if it were `at`. Locally, social posting and the blurb check are dry runs, fetched pages are samples (`*.csadvent.test`), and Wayback Machine snapshots are a stand-in, so nothing reaches the internet.
 
 ## Architecture
 
@@ -76,7 +76,7 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 ## Data
 
 - Entities and their EF configuration live together in `Data/`, one file each. Names are snake_case (`SnakeCaseNamingConvention`), so raw SQL in check constraints and filters uses snake_case.
-- **`slots` is public and never holds an email.** Contact details live in `slot_contacts`, `contributors`, `claim_requests` and `substitutes`.
+- **`slots` is public and never holds an email.** Contact details live in `slot_contacts`, `contributors` and `claim_requests` (and `substitutes`, the retired backup list, until it's dropped).
 - **Concurrency:** `xmin` row versions. Edit forms post the row's `xmin` back, so a stale edit is refused rather than overwriting.
 - **Expected database errors** are named in catch filters: `catch (DbUpdateException e) when (e.IsUniqueViolation())` (`Data/DatabaseErrors`). `ExecuteUpdate`/`ExecuteDelete` throw the `PostgresException` itself.
 - **EF Core logs a failed command at Error before any catch runs**, and errors page the organizers. So don't insert a record on every run for a unique index to refuse: load what's recorded and skip it, and keep the index as the guard against two runs at once (#157, `ExpectedErrorTests`).
@@ -149,7 +149,8 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 
 - **Readers go straight to the post** (2026-10-26): entry pages redirect everyone but link previews to the post, counting a click. Organizers too, since 2026-12-01: they used to get the page. `/go` and entry pages are crawlable, with `X-Robots-Tag: noindex` (#167).
 - **No analytics** (2026-10-23); the click counts are enough.
-- **Authors' email addresses are kept** (2026-10-25) so they hear about the next season; requests and backup lists are deleted on February 1.
+- **Authors' email addresses are kept** (2026-10-25) so they hear about the next season; requests are deleted on February 1.
+- **No backup posters** (2026-12-08): they didn't work well. A day without a post lapses and is filled in later. Their tables (`substitutes`, `backup_offers`, `backup_rounds`, `backup_signup_emails`) and `blurb_checks.backup_requested_at` are unused until a migration drops them after the December freeze.
 - **Emails are transactional or optional** (2026-10-25), as above.
 - **Posts reach the calendar only through My spots**, never by replying to an email.
 - **No more email capacity from Azure** (#136), and **no scheduled `pg_dump`** (2026-10-26): 35-day point-in-time backups (the privacy page says so) and the yearly archive JSON instead.
@@ -163,5 +164,5 @@ dotnet ef migrations add <Name> --project src/CSAdvent.Web --output-dir Data/Mig
 - **Don't call `CreateResourceBuilder(web).WithEnvironment(...)` in the test fixture**: the web app then runs as Production. Put test-only settings in the AppHost's `isTesting` branch, and keep that branch when changing resources.
 - **The web app's logs in test output** show as `fail: CSAdvent.AppHost.Resources.web[0]` whatever their level; read the `warn:` or `fail:` inside the line. Information logs never reach the output.
 - **Blazor's form binding sets a list property to null** when none of its fields were posted; turn null into an empty list in the setter.
-- **`.gitignore` ignores `/Backup*/` at the root only**; if new files vanish from `git status`, try `git check-ignore -v <path>`.
+- **`.gitignore` ignores `/Backup*/` at the root only**; if new files named `Backup*` vanish from `git status`, try `git check-ignore -v <path>`.
 - **A new .NET runtime** (`global.json`'s SDK) needs the migrations job's base image tag and digest in `AppHost.cs` updated with it.

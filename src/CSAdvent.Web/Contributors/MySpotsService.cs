@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Claims;
@@ -29,11 +28,10 @@ public sealed record MySpot(int SlotId, int Year, int Day, int Part, int SlotsPe
 }
 
 /// <summary>What happens when, for one spot, so its author knows their deadlines (#175). All follow a rehearsal.</summary>
-/// <param name="AskBackupsFrom">The evening before: if its post's link is still missing, backup posters are asked to stand by.</param>
 /// <param name="CheckBlurbFrom">When the blurb check first reads the post, in seasons with the rule.</param>
-/// <param name="RevealsAt">Midnight on its day. A backup who said yes takes a spot that still has no link then.</param>
+/// <param name="RevealsAt">Midnight on its day, when its post shows on the calendar.</param>
 /// <param name="AnnouncedAt">When it's announced on social media: the deadline for its blurb.</param>
-public sealed record SpotDeadlines(DateTimeOffset AskBackupsFrom, DateTimeOffset CheckBlurbFrom, DateTimeOffset RevealsAt, DateTimeOffset AnnouncedAt)
+public sealed record SpotDeadlines(DateTimeOffset CheckBlurbFrom, DateTimeOffset RevealsAt, DateTimeOffset AnnouncedAt)
 {
     /// <summary>When the season is finished: a time-travel spot's post has to be added by then (<see cref="TimeTravel"/>).</summary>
     public DateTimeOffset SeasonEndsAt { get; init; }
@@ -132,7 +130,6 @@ public sealed class MySpotsService(
     AdventSchedule schedule,
     TimeProvider timeProvider,
     EmailComposer composer,
-    BackupService backups,
     PostLinkService postLinks,
     TimeTravel timeTravel,
     IOptions<SiteOptions> site,
@@ -179,11 +176,11 @@ public sealed class MySpotsService(
             [.. requests.Where(r => !schedule.IsFinished(r.Year))]);
     }
 
-    /// <summary>A spot's deadlines: when backups could be asked, when its blurb is checked, and when it's revealed and announced.</summary>
+    /// <summary>A spot's deadlines: when its blurb is checked, and when it's revealed and announced.</summary>
     public SpotDeadlines DeadlinesOf(int year, int day, int part)
     {
         var revealsAt = schedule.GetRevealTime(year, day);
-        return new SpotDeadlines(backups.GetAskStart(year, day), revealsAt - blurbOptions.Value.CheckFrom, revealsAt, BlurbRules.Deadline(schedule, posting.Value, year, day, part))
+        return new SpotDeadlines(revealsAt - blurbOptions.Value.CheckFrom, revealsAt, BlurbRules.Deadline(schedule, posting.Value, year, day, part))
         {
             SeasonEndsAt = schedule.GetDayEndTime(year, Season.DaysInAdvent),
         };
@@ -333,8 +330,8 @@ public sealed class MySpotsService(
     };
 
     /// <summary>
-    /// Gives the spot up: everything about the author is cleared, so they're never named, and the spot is marked dropped out
-    /// so the backup posters are asked to fill it. Allowed until the day is over.
+    /// Gives the spot up: everything about the author is cleared, so they're never named, and the spot is marked dropped out,
+    /// open for someone else to claim. Allowed until the day is over.
     /// </summary>
     public async Task<MySpotOutcome> DropOutAsync(int contributorId, int slotId, uint version, CancellationToken cancellationToken = default)
     {
@@ -366,7 +363,6 @@ public sealed class MySpotsService(
         if (outcome is MySpotOutcome.DroppedOut)
         {
             await TellOrganizersAsync(SpotEmails.DroppedOut(dropout, site.Value), "dropout", slot, cancellationToken);
-            await backups.OfferNowAsync(slotId, timeProvider.GetUtcNow(), cancellationToken);
         }
 
         return outcome;

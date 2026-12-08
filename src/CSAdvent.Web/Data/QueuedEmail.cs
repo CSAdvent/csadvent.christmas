@@ -35,7 +35,7 @@ public sealed class QueuedEmail
 
     public EmailPriority Priority { get; init; }
 
-    /// <summary>What it's about, for its sender's own bookkeeping: <c>announcement:12</c>, <c>backup-offer:7</c>.</summary>
+    /// <summary>What it's about, for its sender's own bookkeeping: such as <c>announcement:12</c>.</summary>
     public string? Reference { get; init; }
 
     public required string ToAddress { get; init; }

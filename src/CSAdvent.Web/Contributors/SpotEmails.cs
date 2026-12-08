@@ -37,14 +37,14 @@ public static class SpotEmails
     {
         Kind = "dropped-out",
         Subject = $"{dropout.AuthorName} dropped out of C# Advent, December {dropout.Day}",
-        Preview = $"{dropout.Spot} is open again, and the backup posters are being asked.",
+        Preview = $"{dropout.Spot} is open again, for someone else to claim.",
         Heading = "An author dropped out",
         Body =
         [
             Paragraph($"{dropout.AuthorName} gave up {dropout.Spot} from their My spots page."),
             Paragraph(
-                "The spot is open again and they won't be named anywhere. We're asking the backup posters to fill it, one at a " +
-                "time in sign-up order, and we'll email you if nobody can."),
+                "The spot is open again and they won't be named anywhere. Anyone can request it from the calendar, even after its " +
+                "day, to fill it in late."),
             Button("See the season's entries", $"{site.BaseUrl.TrimEnd('/')}/manage/entries?year={dropout.Year}"),
         ],
         Reason = "You're getting this email because you're a C# Advent organizer.",

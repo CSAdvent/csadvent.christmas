@@ -5,8 +5,6 @@
 @inject BlurbQueries Blurbs
 @inject LinkCheckService LinkChecks
 @inject CSAdvent.Web.Snapshots.SnapshotService Snapshots
-@inject CSAdvent.Web.Backups.BackupListService Backups
-@inject AdventSchedule Schedule
 @inject NavigationManager Navigation
 
 @if (_entry is { } entry)
@@ -81,8 +79,8 @@
         <section hidden="@(!_claimed)" class="mt-12 max-w-2xl rounded-xl bg-red-50 p-5 ring-1 ring-red-200">
             <h2 class="font-semibold text-red-900">Release this spot</h2>
             <p class="mt-1 text-sm text-red-800">
-                Clears the author, their link and email, and the post, so the spot is open again, and offers it to the backup
-                posters. Use it when an author drops out.
+                Clears the author, their link and email, and the post, so the spot is open again for someone to claim. Use it when
+                an author drops out.
             </p>
             <EditForm Model="Release" FormName="release" OnValidSubmit="ReleaseAsync" class="mt-4 flex flex-wrap items-center gap-4">
                 <DataAnnotationsValidator />
@@ -96,8 +94,6 @@
             </EditForm>
         </section>
     }
-
-    <SpotBackupOffers Offers="_offers" Year="entry.Year" IsDayOver="Schedule.IsDayOver(entry.Year, entry.Day)" Now="Schedule.Now" />
 
     @* Its buttons come back to it, not to the top of the page (#170). *@
     <div id="blurb" class="scroll-mt-4">
@@ -142,7 +138,6 @@
 @code {
     private EntryDetails? _entry;
     private BlurbDetails? _blurb;
-    private List<CSAdvent.Web.Backups.SpotBackupOffer> _offers = [];
     private LinkCheckRow? _linkCheck;
     private IReadOnlyList<CSAdvent.Web.Snapshots.SnapshotRow> _snapshots = [];
     private bool _claimed;
@@ -184,7 +179,6 @@
         _claimed = _entry.Values.AuthorName is not null;
         Form ??= _entry.Values;
         _blurb = await Blurbs.GetAsync(SlotId);
-        _offers = await Backups.ListOffersAsync(SlotId);
         _linkCheck = await LinkChecks.GetAsync(SlotId);
         _snapshots = await Snapshots.ListAsync(SlotId);
     }

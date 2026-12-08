@@ -115,8 +115,8 @@
         <section hidden="@spot.IsDayOver" class="mt-12 max-w-2xl rounded-xl bg-red-50 p-5 ring-1 ring-red-200">
             <h2 class="font-semibold text-red-900">Can't make it?</h2>
             <p class="mt-1 text-sm text-red-800">
-                Things happen. Dropping out gives your spot up straight away and you won't be named anywhere. We'll offer your day to
-                our backup posters, one at a time in the order they signed up.
+                Things happen. Dropping out gives your spot up straight away and you won't be named anywhere, and someone else can
+                take your day.
             </p>
             <EditForm Model="DropOut" FormName="dropout" OnValidSubmit="DropOutAsync" class="mt-4 flex flex-wrap items-center gap-4">
                 <DataAnnotationsValidator />
@@ -136,7 +136,7 @@ else if (Done == "dropped")
     <PageTitle>You've dropped out · C# Advent</PageTitle>
     <h1 class="text-3xl font-bold tracking-tight text-slate-900">You've dropped out</h1>
     <p class="mt-2 max-w-2xl text-slate-600">
-        Thanks for letting us know. Your spot is open again, and we're offering it to our backup posters. We hope to see you next year!
+        Thanks for letting us know. Your spot is open again for someone else to take. We hope to see you next year!
     </p>
     <p class="mt-6"><a href="my-spots" class="font-medium text-advent-700 underline">Back to My spots</a></p>
 }

@@ -24,6 +24,7 @@ public sealed class AdventDbContext(DbContextOptions<AdventDbContext> options) :
 
     public DbSet<ContentBlockRevision> ContentBlockRevisions => Set<ContentBlockRevision>();
 
+    // The backup posters' tables: unused, and dropped after the December schema freeze (see BackupRound).
     public DbSet<Substitute> Substitutes => Set<Substitute>();
 
     public DbSet<BackupOffer> BackupOffers => Set<BackupOffer>();

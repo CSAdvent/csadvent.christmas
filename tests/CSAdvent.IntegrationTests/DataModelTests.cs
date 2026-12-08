@@ -68,13 +68,13 @@ public sealed class DataModelTests(AppHostFixture fixture)
         var stillOpen = await SlotIdAsync(year, 7, 1);
         using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
 
-        await organizer.PostFormAsync($"/manage/entries/{filled}", "entry", new() { ["Form.AuthorName"] = "Sam Substitute" });
+        await organizer.PostFormAsync($"/manage/entries/{filled}", "entry", new() { ["Form.AuthorName"] = "Sam Fillin" });
 
-        // Saved without an author (only a contact for now), it's still open and dropped, so backups are still asked.
+        // Saved without an author (only a contact for now), it's still open and dropped, for anyone to claim.
         await organizer.PostFormAsync($"/manage/entries/{stillOpen}", "entry", new() { ["Form.ContactEmail"] = "data-model-later@example.com" });
 
         var filledSlot = await LoadAsync(filled);
-        Assert.Equal(("Sam Substitute", (DateTimeOffset?)null), (filledSlot.AuthorName, filledSlot.DroppedOutAt));
+        Assert.Equal(("Sam Fillin", (DateTimeOffset?)null), (filledSlot.AuthorName, filledSlot.DroppedOutAt));
         var openSlot = await LoadAsync(stillOpen);
         Assert.Equal(("data-model-later@example.com", true), (openSlot.Contact?.Email, openSlot.DroppedOutAt is not null));
     }

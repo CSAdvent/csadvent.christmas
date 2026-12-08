@@ -47,11 +47,6 @@ public static class RetrospectiveDraft
                 : $"{Number(veterans.Authors)} of this season's authors have now written for C# Advent in {Number(veterans.Seasons)} different seasons.");
         }
 
-        if (stats.BackupsSteppedIn > 0)
-        {
-            season.Add($"Backup posters stepped in **{Count(stats.BackupsSteppedIn, "time")}** when an author couldn't make it.");
-        }
-
         if (stats.Requests > 0)
         {
             season.Add($"{Count(stats.Requests, "request")} for spots, {Number(stats.RequestsFirstDay)} of them in the first 24 hours after sign-ups opened.");

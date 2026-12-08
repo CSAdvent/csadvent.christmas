@@ -59,7 +59,7 @@ public interface IUndeliveredEmailHandler
 /// A failed send is tried again later (1, 5 and 15 minutes, then hourly) and ends the pass, since if the email service is down
 /// the rest would only fail too; after <see cref="EmailQueueOptions.MaxAttempts"/> it's Failed, for an organizer to retry. A
 /// throttling answer (429) ends the pass without counting against the email, and pauses the queue. Senders that need to know
-/// when an email is given up on (a backup ask, say) hear through <see cref="IUndeliveredEmailHandler"/>.
+/// when an email is given up on hear through <see cref="IUndeliveredEmailHandler"/>.
 /// </summary>
 public sealed partial class EmailQueueDrain(
     IEmailOutboxStore store,

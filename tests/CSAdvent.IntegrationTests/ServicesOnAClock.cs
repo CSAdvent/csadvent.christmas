@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using CSAdvent.Web.Auth;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Claims;
@@ -42,10 +41,6 @@ internal sealed class ServicesOnAClock(AdventDbContext db, DateTimeOffset now)
 
     public PostLinkService PostLinks() => new(db, Schedule, Clock, Composer, Site);
 
-    /// <summary>Backups that can't check a blurb, which nothing here needs.</summary>
-    public BackupService Backups() =>
-        new(db, Schedule, Composer, null!, Options.Create(new BackupOptions()), Posting, Site, NullLogger<BackupService>.Instance);
-
     /// <summary>Entry pages and the redirect to each post, for nobody signed in (no request, so the test season is hidden).</summary>
     public EntryService Entries() => new(
         db,
@@ -61,7 +56,7 @@ internal sealed class ServicesOnAClock(AdventDbContext db, DateTimeOffset now)
         new(db, Schedule, new SampleSnapshotSaver(), Options.Create(new SnapshotOptions { SamplePages = true }), NullLogger<SnapshotService>.Instance);
 
     public MySpotsService MySpots() =>
-        new(db, Schedule, Clock, Composer, Backups(), PostLinks(), TimeTravel(), Site, Posting, Options.Create(new BlurbOptions()));
+        new(db, Schedule, Clock, Composer, PostLinks(), TimeTravel(), Site, Posting, Options.Create(new BlurbOptions()));
 
     public TimeTravel TimeTravel() => new(db, Schedule);
 

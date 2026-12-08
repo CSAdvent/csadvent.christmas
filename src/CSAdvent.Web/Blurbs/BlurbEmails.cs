@@ -1,4 +1,3 @@
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Claims;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Data;
@@ -7,16 +6,19 @@ using static CSAdvent.Web.Email.EmailBlocks;
 
 namespace CSAdvent.Web.Blurbs;
 
+/// <summary>A spot, as the blurb emails describe it.</summary>
+public sealed record BlurbSpot(int Year, int Day, int Part, int SlotsPerDay)
+{
+    public string Name => SlotsPerDay > 1 ? $"December {Day}, {Year} (post {Part})" : $"December {Day}, {Year}";
+}
+
 /// <summary>A post, as the blurb emails describe it.</summary>
 /// <param name="Deadline">When the blurb is due, already in the reveal time zone: "10:00 AM Eastern on December 6".</param>
-public sealed record BlurbPost(int SlotId, BackupSpot Spot, string? Title, string Url, string Deadline)
+public sealed record BlurbPost(int SlotId, BlurbSpot Spot, string? Title, string Url, string Deadline)
 {
     /// <summary>It was filled in after its day (<see cref="Claims.TimeTravel"/>), so it has no deadline: it's announced once it passes.</summary>
     public bool IsLate { get; init; }
 }
-
-/// <summary>A backup standing by to take a spot, with their post.</summary>
-public sealed record BlurbBackup(string Name, string? PostTitle, string PostUrl);
 
 /// <summary>The blurb check's emails (#128). <see cref="EmailCatalog"/> lists when each one is sent.</summary>
 public static class BlurbEmails
@@ -44,8 +46,8 @@ public static class BlurbEmails
                 Paragraph("There's a copy ready to paste, in HTML and Markdown, on your My spots page."),
                 Button("Open My spots", ClaimEmails.MySpots(site)),
                 Paragraph(
-                    $"Please add it by {post.Deadline}, when your post is announced. If it isn't there by then, a backup poster will " +
-                    "take your spot. If you'd rather not add it, reply to this email and let us know."),
+                    $"Please add it by {post.Deadline}, when your post is announced. If it isn't there by then, your post stays on " +
+                    "the calendar, but we won't announce it. If you'd rather not add it, reply to this email and let us know."),
                 Paragraph("We check again every few minutes, so there's no need to reply once it's there."),
                 SignOff,
             ],
@@ -76,50 +78,22 @@ public static class BlurbEmails
         Reason = ForOrganizers,
     };
 
-    /// <summary>
-    /// To the organizers, once a backup is standing by to take a spot whose post the check found without the blurb (#148), so
-    /// they can keep the author if the check got it wrong.
-    /// </summary>
-    /// <param name="detail">What the check found, such as "There's no link to csadvent.christmas near the top of the post."</param>
-    /// <param name="takesOver">When the backup takes the spot, already in the reveal time zone: "10:00 AM Eastern on December 6".</param>
-    public static EmailContent BackupStandingBy(BlurbPost post, BlurbBackup backup, string detail, string takesOver, SiteOptions site) => new()
-    {
-        Kind = "blurb-backup-standing-by",
-        Subject = $"C# Advent, December {post.Spot.Day}: a backup is standing by for a post without the blurb",
-        Preview = $"{backup.Name} takes {post.Spot.Name} at {takesOver}, unless you keep the author.",
-        Heading = "Keep the author?",
-        Body =
-        [
-            Paragraph(
-                $"The post for {post.Spot.Name} (", Link(post.Title ?? post.Url, post.Url), ") doesn't open with the C# Advent blurb, " +
-                $"as far as the check can tell. {detail}"),
-            Paragraph(
-                $"{backup.Name} is standing by with ", Link(backup.PostTitle ?? backup.PostUrl, backup.PostUrl),
-                $". They take the spot at {takesOver}, unless the author adds the blurb first."),
-            Paragraph(
-                "The check can be wrong, for example about a page that needs JavaScript. Open the post: if the blurb is there, " +
-                "mark it as passed. To keep the author without it, announce it anyway. Either one keeps the author, and the backup " +
-                "is thanked and stays on the list. To let the backup have the spot, there's nothing to do."),
-            Button("Keep the author", $"{Entry(post, site)}#blurb"),
-        ],
-        Reason = ForOrganizers,
-    };
-
-    /// <summary>To the organizers, when a post's deadline passes without the blurb and no backup has taken the spot.</summary>
+    /// <summary>To the organizers, when a post's deadline passes without the blurb.</summary>
     public static EmailContent DeadlinePassed(BlurbPost post, SiteOptions site) => new()
     {
         Kind = "blurb-deadline",
-        Subject = $"C# Advent, December {post.Spot.Day}: no blurb and no backup",
-        Preview = $"The post for {post.Spot.Name} still doesn't open with the blurb, and no backup has taken the spot.",
-        Heading = "No blurb, and no backup yet",
+        Subject = $"C# Advent, December {post.Spot.Day}: a post still has no blurb",
+        Preview = $"The post for {post.Spot.Name} still doesn't open with the blurb, so it hasn't been announced.",
+        Heading = "Still no blurb",
         Body =
         [
             Paragraph(
                 $"The post for {post.Spot.Name} (", Link(post.Title ?? post.Url, post.Url), ") still doesn't open with the C# Advent " +
-                "blurb, and no backup poster has taken the spot."),
+                "blurb, as far as the check can tell."),
             Paragraph(
-                "It stays on the calendar, but it isn't announced automatically. Backup posters are still being asked until the day " +
-                "is over, and one who accepts takes the spot straight away. Or announce it anyway."),
+                "It stays on the calendar, but it isn't announced automatically until it passes or you decide. The check can be " +
+                "wrong, for example about a page that needs JavaScript. Open the post: if the blurb is there, mark it as passed. To " +
+                "let it through without it, announce it anyway."),
             Button("Decide", Entry(post, site)),
         ],
         Reason = ForOrganizers,

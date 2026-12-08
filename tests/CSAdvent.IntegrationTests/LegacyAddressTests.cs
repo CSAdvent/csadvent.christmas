@@ -1,8 +1,8 @@
 namespace CSAdvent.IntegrationTests;
 
 /// <summary>
-/// The legacy site's remaining addresses (#189), and the backup list explaining itself before anyone signs in. Uses season
-/// 2441 and GitHub user ID 244101.
+/// The legacy site's remaining addresses (#189), the retired backup list's, and a form posted after signing out. Uses season
+/// 2441.
 /// </summary>
 public sealed class LegacyAddressTests(AppHostFixture fixture)
 {
@@ -25,23 +25,19 @@ public sealed class LegacyAddressTests(AppHostFixture fixture)
         Assert.Equal(mediaType, moved.Content.Headers.ContentType!.MediaType);
     }
 
-    [Fact]
-    public async Task TheBackupListExplainsItselfBeforeAskingToSignIn()
+    /// <summary>The substitute sign-up, and the backup list's pages that replaced it: emails already sent still link to them.</summary>
+    [Theory]
+    [InlineData("/substitute")]
+    [InlineData("/backups/2441")]
+    [InlineData("/backups/offers/7")]
+    public async Task TheBackupListsAddressesGoHome(string path)
     {
-        await TestSeasons.EnsureAsync(fixture, 2441, claimsOpen: true);
-        using var reader = fixture.CreateBrowser();
+        using var browser = fixture.CreateBrowser();
 
-        var page = await reader.GetPageAsync("/backups/2441");
+        var response = await browser.GetAsync(path, CancellationToken);
 
-        Assert.Contains("Backups step in when an author drops out", page);
-        Assert.Contains("href=\"signin?returnUrl=%2Fbackups%2F2441\"", page);
-        Assert.DoesNotContain("Join the backup list</button>", page);
-
-        // Signed in, the form is there as before.
-        using var backup = await fixture.SignInAsync("backup-bea", 244101);
-        var signedIn = await backup.GetPageAsync("/backups/2441");
-        Assert.Contains("Join the backup list</button>", signedIn);
-        Assert.DoesNotContain("href=\"signin?", signedIn);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location!.OriginalString);
     }
 
     [Fact]
@@ -52,15 +48,15 @@ public sealed class LegacyAddressTests(AppHostFixture fixture)
 
         // A token from a page anyone can post from, as if the sign-in had run out since the form loaded.
         var announcements = await reader.GetPageAsync("/announcements");
-        var response = await reader.PostAsync("/backups/2441", new FormUrlEncodedContent(new Dictionary<string, string>
+        var response = await reader.PostAsync("/claim/2441/5/1", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = TestBrowser.HiddenValue(announcements, "__RequestVerificationToken"),
-            ["_handler"] = "backup",
+            ["_handler"] = "claim",
             ["Form.Name"] = "Nobody",
-            ["Form.AgreeToTerms"] = "true",
         }), CancellationToken);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/signin?returnUrl=%2Fbackups%2F2441", TestBrowser.PathOf(response.Headers.Location!));
+        // The sign-in challenge names it ReturnUrl; the sign-in page reads it whatever its case.
+        Assert.Equal("/signin?ReturnUrl=%2Fclaim%2F2441%2F5%2F1", TestBrowser.PathOf(response.Headers.Location!));
     }
 }

@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Claims;
 using CSAdvent.Web.Data;
@@ -52,11 +51,11 @@ public enum EntrySaveOutcome
 }
 
 /// <summary>
-/// Organizers editing any spot: fixing names and links, adding a post's title and URL, putting a substitute into an open
-/// spot, or releasing a spot after a dropout. Edits carry the spot's row version, so two organizers can't overwrite each
+/// Organizers editing any spot: fixing names and links, adding a post's title and URL, putting someone into an open spot,
+/// or releasing a spot after a dropout. Edits carry the spot's row version, so two organizers can't overwrite each
 /// other without noticing.
 /// </summary>
-public sealed class EntryAdminService(AdventDbContext db, AdventSchedule schedule, TimeProvider timeProvider, BackupService backups)
+public sealed class EntryAdminService(AdventDbContext db, AdventSchedule schedule, TimeProvider timeProvider)
 {
     public static EntryStatus StatusOf(string? authorName, string? postTitle, string? postUrl) =>
         (authorName, postTitle, postUrl) switch
@@ -147,8 +146,8 @@ public sealed class EntryAdminService(AdventDbContext db, AdventSchedule schedul
         slot.PostUrl = Clean(form.PostUrl);
         slot.PostSummary = PostSummaries.Clean(form.PostSummary);
 
-        // A spot an organizer empties is no longer the contributor's, and one they fill (a substitute put into a dropped spot,
-        // say) is no longer dropped out (#188).
+        // A spot an organizer empties is no longer the contributor's, and one they fill (someone put into a dropped spot, say)
+        // is no longer dropped out (#188).
         if (authorName is null)
         {
             slot.ContributorId = null;
@@ -163,8 +162,8 @@ public sealed class EntryAdminService(AdventDbContext db, AdventSchedule schedul
     }
 
     /// <summary>
-    /// Clears the spot completely (author, link, post, contributor and contact), so it's open again, and marks it dropped
-    /// out so the backup posters are asked to fill it.
+    /// Clears the spot completely (author, link, post, contributor and contact), so it's open again for someone to claim, and
+    /// marks it dropped out.
     /// </summary>
     public async Task<EntrySaveOutcome> ReleaseAsync(int slotId, uint version, CancellationToken cancellationToken = default)
     {
@@ -183,13 +182,7 @@ public sealed class EntryAdminService(AdventDbContext db, AdventSchedule schedul
         slot.DroppedOutAt = timeProvider.GetUtcNow();
         SetContact(slot, email: null);
 
-        var outcome = await SaveChangesAsync(EntrySaveOutcome.Released, cancellationToken);
-        if (outcome is EntrySaveOutcome.Released)
-        {
-            await backups.OfferNowAsync(slotId, timeProvider.GetUtcNow(), cancellationToken);
-        }
-
-        return outcome;
+        return await SaveChangesAsync(EntrySaveOutcome.Released, cancellationToken);
     }
 
     private async Task<Slot?> LoadForUpdateAsync(int slotId, uint version, CancellationToken cancellationToken)

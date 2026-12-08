@@ -1,4 +1,3 @@
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Claims;
 using CSAdvent.Web.Data;
@@ -21,7 +20,7 @@ internal static class TodayFixtures
 
     public const string HiddenUrl = "https://example.com/tomorrows-secret";
 
-    public static TodaySeason SampleSeason(int year = 2026, IReadOnlyList<ActiveBackupOffer>? backups = null, IReadOnlyList<TodayFailedPost>? failed = null) => new(
+    public static TodaySeason SampleSeason(int year = 2026, IReadOnlyList<TodayFailedPost>? failed = null) => new(
         year,
         2,
         [
@@ -29,7 +28,7 @@ internal static class TodayFixtures
             [
                 new TodaySpot(
                     new EntryListItem(41, 6, 1, "Ada Lovelace", "ada@example.com", false, "Span<T> all the way down", "https://example.com/span", EntryStatus.Ready),
-                    new BlurbState(BlurbStatus.Passed, null, Now, Now, null, false),
+                    new BlurbState(BlurbStatus.Passed, null, Now, Now, null),
                     NeedsAttention: false,
                     At(6, 10),
                     [
@@ -49,21 +48,19 @@ internal static class TodayFixtures
             [
                 new TodaySpot(
                     new EntryListItem(43, 7, 1, "Linus Torvalds", "linus@example.com", false, HiddenTitle, HiddenUrl, EntryStatus.Ready),
-                    new BlurbState(BlurbStatus.Waiting, null, Now, null, null, false),
+                    new BlurbState(BlurbStatus.Waiting, null, Now, null, null),
                     NeedsAttention: false,
                     At(7, 10),
                     [new TodayPosting(SocialPlatform.LinkedIn, false, TodayPostingStatus.ByHandLater)]),
                 new TodaySpot(new EntryListItem(44, 7, 2, null, null, true, null, null, EntryStatus.Open), null, NeedsAttention: true, At(7, 14), []),
             ]),
         ],
-        backups ?? [new ActiveBackupOffer(44, 3, 7, 2, "Barbara Liskov", false, Now.AddHours(-1), Now.AddHours(3))],
         failed ?? [new TodayFailedPost(39, 5, 2, "Records, revisited", SocialPlatform.X, true, "X didn't answer in time.")]);
 
     public static TodayReport SampleReport(TodaySeason? season = null, IReadOnlyList<FailedEmail>? failedEmails = null) => new(
         Now,
         new DateOnly(2026, 12, 6),
         Eastern,
-        "Eastern",
         season is null ? [] : [season],
         failedEmails ?? [Failed(1, "daily-share")],
         new TodayQueues(Requests: 2, PostClaims: 1, LinkChanges: 0, EmailsWaiting: 12, FailedEmails: failedEmails?.Count ?? 1));

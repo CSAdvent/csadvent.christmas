@@ -10,7 +10,7 @@
         <input type="hidden" name="Decision" value="@decision" />
     }
     <button type="submit"
-            class="rounded-lg px-3 py-1.5 font-medium ring-1 @(Danger ? "text-red-800 ring-red-300 hover:bg-red-50" : "text-slate-800 ring-slate-300 hover:bg-slate-50")">@Label</button>
+            class="rounded-lg px-3 py-1.5 font-medium text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50">@Label</button>
 </form>
 
 @code {
@@ -28,7 +28,4 @@
 
     [Parameter]
     public BlurbDecision? Decision { get; set; }
-
-    [Parameter]
-    public bool Danger { get; set; }
 }

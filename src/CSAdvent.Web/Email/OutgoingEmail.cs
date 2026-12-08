@@ -18,7 +18,7 @@ public sealed record OutgoingEmail(EmailRecipient To, string ReplyTo, string Sub
     /// <summary>When it's no use any more: the queue drops it (as Expired) rather than send it late.</summary>
     public DateTimeOffset? SendBefore { get; init; }
 
-    /// <summary>What it's about, for its sender's own bookkeeping: such as <c>announcement:12</c> or <c>backup-offer:7</c>.</summary>
+    /// <summary>What it's about, for its sender's own bookkeeping: such as <c>announcement:12</c>.</summary>
     public string? Reference { get; init; }
 }
 

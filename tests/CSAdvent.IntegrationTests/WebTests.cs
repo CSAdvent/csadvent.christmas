@@ -122,17 +122,11 @@ public sealed class WebTests(AppHostFixture fixture)
     [Fact]
     public async Task LegacyAddressesStillWork()
     {
-        // /substitute needs a current season. Other tests make some too, but this one mustn't depend on them running first.
-        await TestSeasons.EnsureAsync(fixture, 2420, claimsOpen: true);
         using var browser = fixture.CreateBrowser();
 
         var contributor = await browser.GetAsync("/contributor", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.MovedPermanently, contributor.StatusCode);
         Assert.Equal("/my-spots", contributor.Headers.Location!.OriginalString);
-
-        var substitute = await browser.GetAsync("/substitute", TestContext.Current.CancellationToken);
-        Assert.Equal(HttpStatusCode.Redirect, substitute.StatusCode);
-        Assert.StartsWith("/backups/", substitute.Headers.Location!.OriginalString);
     }
 
     [Fact]

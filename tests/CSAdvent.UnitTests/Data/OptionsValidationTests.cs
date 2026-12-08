@@ -1,11 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Social;
 
 namespace CSAdvent.UnitTests.Data;
 
 /// <summary>
-/// The backup and social account settings are checked when the app starts, like the rest (#188), so a typo stops a deploy
+/// The social account settings are checked when the app starts, like the rest (#188), so a typo stops a deploy
 /// instead of showing up in December. <c>ValidateDataAnnotations</c> runs the same check as <see cref="Validator"/> here.
 /// </summary>
 public sealed class OptionsValidationTests
@@ -13,8 +12,6 @@ public sealed class OptionsValidationTests
     [Fact]
     public void TheDefaultsAndAppsettingsAreValid()
     {
-        Assert.Empty(Errors(new BackupOptions()));
-        Assert.Empty(Errors(new BackupOptions { AskFrom = new(18, 0), AnswerWithin = TimeSpan.FromHours(4), OrganizersNotice = TimeSpan.Zero }));
         Assert.Empty(Errors(new SocialAccountsOptions()));
         Assert.Empty(Errors(new SocialAccountsOptions
         {
@@ -26,16 +23,6 @@ public sealed class OptionsValidationTests
             Subreddit = "csadvent",
             X = "csadvent",
         }));
-    }
-
-    [Fact]
-    public void BackupsNeedTimeToAnswer()
-    {
-        Assert.Equal(
-            ["Backups:AnswerWithin and Backups:AnswerWithinOnTheDay must be longer than zero: each backup needs time to answer."],
-            Errors(new BackupOptions { AnswerWithin = TimeSpan.Zero }));
-        Assert.Single(Errors(new BackupOptions { AnswerWithinOnTheDay = TimeSpan.FromMinutes(-5) }));
-        Assert.Equal(["Backups:OrganizersNotice can't be negative."], Errors(new BackupOptions { OrganizersNotice = TimeSpan.FromHours(-1) }));
     }
 
     [Fact]

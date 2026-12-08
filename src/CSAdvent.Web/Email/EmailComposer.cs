@@ -9,7 +9,7 @@ namespace CSAdvent.Web.Email;
 /// <summary>
 /// Turns <see cref="EmailContent"/> into an <see cref="OutgoingEmail"/>: the branded HTML and its plain-text alternative.
 /// Every optional email to a person has an unsubscribe link: its own (the daily email's, an announcement's), or else the one
-/// that stops all of C# Advent's optional emails (<see cref="EmailOptOutLinks"/>). Emails about a spot, request or backup
+/// that stops all of C# Advent's optional emails (<see cref="EmailOptOutLinks"/>). Emails about a spot or request
 /// offer the recipient signed up for (<see cref="EmailContent.Transactional"/>) and the organizers' inbox go without.
 /// <see cref="TrySendAsync(EmailContent, EmailRecipient, string?, string, CancellationToken)"/> composes one and queues it.
 /// </summary>

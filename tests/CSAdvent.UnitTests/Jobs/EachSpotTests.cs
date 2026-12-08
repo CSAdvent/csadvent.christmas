@@ -42,7 +42,7 @@ public sealed class EachSpotTests
     {
         // Every spot would fail the same way until the deploy's migrations run, so the worker logs it once, as a warning.
         await using var db = CreateContext();
-        var missing = new DbUpdateException("Saving failed.", new PostgresException("relation \"backup_rounds\" does not exist", "ERROR", "ERROR", PostgresErrorCodes.UndefinedTable));
+        var missing = new DbUpdateException("Saving failed.", new PostgresException("relation \"blurb_checks\" does not exist", "ERROR", "ERROR", PostgresErrorCodes.UndefinedTable));
         var advanced = new List<int>();
 
         await Assert.ThrowsAsync<DbUpdateException>(() => EachSpot.RunAsync(db, [1, 2], slotId =>

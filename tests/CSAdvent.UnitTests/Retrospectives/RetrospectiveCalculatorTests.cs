@@ -25,7 +25,6 @@ public sealed class RetrospectiveCalculatorTests
         moment => DateOnly.FromDateTime(Schedule.ToLocalTime(moment).DateTime),
         Requests: 0,
         RequestsFirstDay: 0,
-        BackupsSteppedIn: 0,
         SocialPosts: [new PlatformPosts(SocialPlatform.Bluesky, 3), new PlatformPosts(SocialPlatform.Reddit, 0)]);
 
     [Fact]

@@ -29,9 +29,6 @@ public sealed record DailyShare(int Year, int Day, IReadOnlyList<SharedPost> Pos
 /// <summary>The reminder emails. <see cref="EmailCatalog"/> lists when each one is sent.</summary>
 public static class ReminderEmails
 {
-    /// <summary>From this many days out, the reminder warns that a backup poster may take the spot.</summary>
-    public const int BackupWarningDays = 2;
-
     public static EmailContent PostLinkMissing(PostLinkReminder reminder, SiteOptions site)
     {
         var when = reminder.DaysBefore == 1 ? "tomorrow" : $"in {reminder.DaysBefore} days";
@@ -43,21 +40,14 @@ public static class ReminderEmails
                 "add them before the post is public, as long as you don't publish it until your day."),
             Button("Add your post link", ClaimEmails.MySpots(site)),
         ];
-        if (reminder.DaysBefore <= BackupWarningDays)
-        {
-            body.Add(Paragraph(
-                "If we still don't have your link the evening before your day, we'll start lining up a backup poster. If your " +
-                "link doesn't arrive before your day starts at midnight Eastern, the backup takes your spot."));
-        }
-
         body.Add(Paragraph(
             "Can't make it after all? Drop out from your ", Link("My spots", ClaimEmails.MySpots(site)),
-            " page as soon as you can, so a backup poster can take your day."));
+            " page as soon as you can, so someone else can take your day."));
         body.Add(SignOff);
 
         return new EmailContent
         {
-            Kind = reminder.DaysBefore <= BackupWarningDays ? "post-link-reminder-final" : "post-link-reminder",
+            Kind = "post-link-reminder",
             Priority = EmailPriority.Normal,
             Subject = $"Your C# Advent post is due {when} (December {reminder.Day})",
             Preview = "We don't have the link to your post yet. Sign in and add it when it's ready.",
@@ -83,8 +73,8 @@ public static class ReminderEmails
                 "and URL on your ", Link("My spots", ClaimEmails.MySpots(site)), " page before then."),
             Button("Add your post link", ClaimEmails.MySpots(site)),
             Paragraph(
-                "Until your link arrives, a backup poster can take your spot. If your post won't be ready today, drop out from your ",
-                Link("My spots", ClaimEmails.MySpots(site)), " page so a backup can take your day."),
+                "If your post won't be ready today, drop out from your ", Link("My spots", ClaimEmails.MySpots(site)),
+                " page, so someone else can fill in your day."),
             SignOff,
         ],
         Reason = $"You're getting this email because you have a spot in C# Advent {reminder.Year} and we don't have your post's link yet.",
