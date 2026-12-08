@@ -94,6 +94,15 @@
                             <form method="post" action="manage/authors/link" class="flex flex-wrap items-center gap-2">
                                 <AntiforgeryToken />
                                 <input type="hidden" name="Key" value="@author.Key" />
+                                @* The list comes back searched and filtered as it was. *@
+                                @if (!string.IsNullOrWhiteSpace(Q))
+                                {
+                                    <input type="hidden" name="Q" value="@Q" />
+                                }
+                                @if (Unlinked)
+                                {
+                                    <input type="hidden" name="Unlinked" value="true" />
+                                }
                                 <label>
                                     <span class="sr-only">GitHub login for @author.Name</span>
                                     <input name="Login" value="@author.SuggestedLogin" placeholder="GitHub login" class="w-40 rounded-lg border border-slate-300 px-2 py-1" />

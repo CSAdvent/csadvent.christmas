@@ -23,6 +23,14 @@ public sealed class AuthorLinkTests
     public void GitHubProfileLinksSuggestALogin(string? url, string? login) =>
         Assert.Equal(login, AuthorService.SuggestLogin(url));
 
+    [Theory]
+    [InlineData(null, false, "/manage/authors?done=linked")]
+    [InlineData("  ", false, "/manage/authors?done=linked")]
+    [InlineData(null, true, "/manage/authors?unlinked=true&done=linked")]
+    [InlineData("Ada & Co #2", true, "/manage/authors?q=Ada%20%26%20Co%20%232&unlinked=true&done=linked")]
+    public void LinkingComesBackToTheListAsItWasSearchedAndFiltered(string? q, bool unlinked, string page) =>
+        Assert.Equal(page, AuthorEndpoints.ListPage(q, unlinked, "linked"));
+
     [Fact]
     public async Task FindsAGitHubAccountWithTheAppsCredentials()
     {

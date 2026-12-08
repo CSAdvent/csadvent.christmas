@@ -157,6 +157,27 @@ public sealed partial class AuthorHistoryTests(AppHostFixture fixture)
         Assert.Equal($"{Page}?done=no-account", TestBrowser.PathOf(refused.Headers.Location!));
     }
 
+    [Fact]
+    public async Task LinkingFromAFilteredListComesBackToTheSameFilter()
+    {
+        await RenameArchivePostsAsync(24, "Fil Terwell");
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+
+        // The row's Link button carries the search and the box.
+        var filtered = await organizer.GetStringAsync($"{Page}?q=Fil%20Terwell&unlinked=true", CancellationToken);
+        Assert.Contains("name=\"Q\" value=\"Fil Terwell\"", filtered);
+        Assert.Contains("name=\"Unlinked\" value=\"true\"", filtered);
+
+        var refused = await LinkAsync(organizer, "fil terwell", "not a login!", new() { ["Q"] = "Fil Terwell", ["Unlinked"] = "true" });
+        var back = TestBrowser.PathOf(refused.Headers.Location!);
+        Assert.Equal($"{Page}?q=Fil%20Terwell&unlinked=true&done=no-account", back);
+
+        var page = await organizer.GetStringAsync(back, CancellationToken);
+        Assert.Contains("There&#x27;s no GitHub account with that login.", page);
+        Assert.Matches("name=\"q\" value=\"Fil Terwell\"", page);
+        Assert.Matches("name=\"unlinked\" value=\"true\" checked", page);
+    }
+
     [Theory]
     [InlineData(Page)]
     [InlineData($"{Page}/unlinked?key=anyone")]
@@ -199,11 +220,11 @@ public sealed partial class AuthorHistoryTests(AppHostFixture fixture)
     }
 
     /// <summary>Posts an unlinked author's Link button on the authors page.</summary>
-    private async Task<HttpResponseMessage> LinkAsync(HttpClient organizer, string key, string login)
+    private async Task<HttpResponseMessage> LinkAsync(HttpClient organizer, string key, string login, Dictionary<string, string>? filter = null)
     {
         var page = await organizer.GetStringAsync(Page, CancellationToken);
         var token = WebUtility.HtmlDecode(AntiforgeryToken().Match(page).Groups["token"].Value);
-        var fields = new Dictionary<string, string> { ["__RequestVerificationToken"] = token, ["Key"] = key, ["Login"] = login };
+        var fields = new Dictionary<string, string>(filter ?? []) { ["__RequestVerificationToken"] = token, ["Key"] = key, ["Login"] = login };
         return await organizer.PostAsync("/manage/authors/link", new FormUrlEncodedContent(fields), CancellationToken);
     }
 
