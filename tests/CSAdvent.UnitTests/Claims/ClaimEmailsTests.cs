@@ -133,5 +133,37 @@ public sealed class ClaimEmailsTests
         Assert.Empty(email.Body.OfType<ButtonBlock>());
     }
 
+    [Fact]
+    public void ADayThatsOverIsApprovedForFillingInLate()
+    {
+        var email = ClaimEmails.Approved(Claim() with { FillInBy = new DateOnly(2026, 12, 25) }, Site);
+        var text = Text(email);
+
+        Assert.Equal("claim-approved-late", email.Kind);
+        Assert.Equal("You're on the C# Advent calendar: December 3", email.Subject);
+        Assert.Contains("December 3 is already over, so you're filling in a missing post.", text);
+        Assert.Contains("publish it as soon as it's ready", text);
+        Assert.Contains("by the end of December 25, when the season ends", text);
+        Assert.Contains("thanking you for filling in a missing post", text);
+        Assert.Contains("We check every post, and only announce one that has it.", text);
+
+        // Nothing about waiting for the day, backups or dropping out, which don't apply once the day is over.
+        Assert.DoesNotContain("Keep it to yourself until", text);
+        Assert.DoesNotContain("backup", text);
+        Assert.DoesNotContain("Drop out", text);
+        Assert.True(email.Transactional);
+    }
+
+    [Fact]
+    public void RequestsForADayThatsOverSaySoToEveryone()
+    {
+        var late = Claim() with { FillInBy = new DateOnly(2026, 12, 25) };
+
+        Assert.Contains("We check every post, and only announce one that has it.", Text(ClaimEmails.Received(late, Site)));
+        Assert.DoesNotContain("backup poster", Text(ClaimEmails.Received(late, Site)));
+        Assert.Contains("Its day is over, so they'd fill in a missing post, by the end of December 25.", Text(ClaimEmails.NewRequest(late, Site)));
+        Assert.DoesNotContain("Its day is over", Text(ClaimEmails.NewRequest(Claim(), Site)));
+    }
+
     private static string Text(EmailContent email) => EmailText.Render(email, Site.BaseUrl);
 }

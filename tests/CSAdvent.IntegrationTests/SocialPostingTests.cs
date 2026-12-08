@@ -97,6 +97,132 @@ public sealed partial class SocialPostingTests(AppHostFixture fixture)
     }
 
     [Fact]
+    public async Task ATimeTravelSpotIsAnnouncedOnceItsInAfterItsDayAndNothingElseFromThen()
+    {
+        // Season 2703's December 3: Tess took post 1 on December 5, after the day was over (time travel), and Otto had post 2
+        // all along. Both passed their blurb checks, and neither was announced on the day.
+        await TestSeasons.EnsureAsync(fixture, 2703, claimsOpen: false, season =>
+        {
+            var traveler = season.Slots.Single(s => s is { Day: 3, Part: 1 });
+            traveler.AuthorName = "Tess Traveler";
+            traveler.PostTitle = "Better late than never";
+            traveler.PostUrl = "https://example.com/tess-2703";
+            var onTime = season.Slots.Single(s => s is { Day: 3, Part: 2 });
+            onTime.AuthorName = "Otto OnTime";
+            onTime.PostTitle = "Right on time";
+            onTime.PostUrl = "https://example.com/otto-2703";
+        });
+        int[] slots;
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            var day = await db.Slots.Where(s => s.SeasonYear == 2703 && s.Day == 3).OrderBy(s => s.Part).ToListAsync(CancellationToken);
+            slots = [.. day.Select(s => s.Id)];
+            var contributor = new Contributor
+            {
+                GithubUserId = 27031,
+                GithubLogin = "time-travel-tess",
+                Email = "time-travel-tess@example.com",
+                EmailVerifiedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.Contributors.Add(contributor);
+            await db.SaveChangesAsync(CancellationToken);
+
+            day[0].ContributorId = contributor.Id;
+            db.ClaimRequests.Add(new ClaimRequest
+            {
+                SlotId = slots[0],
+                ContributorId = contributor.Id,
+                DisplayName = "Tess Traveler",
+                Email = "time-travel-tess@example.com",
+                TermsAcceptedAt = DateTimeOffset.UtcNow,
+                TimingAcceptedAt = DateTimeOffset.UtcNow,
+                SubmittedAt = DateTimeOffset.UtcNow,
+                Status = ClaimRequestStatus.Approved,
+                DecidedAt = Eastern(new DateTime(2703, 12, 5, 12, 0, 0)),
+            });
+            db.BlurbChecks.AddRange(day.Select(s => new BlurbCheck { SlotId = s.Id, PostUrl = s.PostUrl!, Status = BlurbStatus.Passed, StatusSince = DateTimeOffset.UtcNow }));
+            await db.SaveChangesAsync(CancellationToken);
+        }
+
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+        await SetModeAsync(organizer, SocialPlatform.Facebook, SocialPostingMode.Automatic);
+        try
+        {
+            // December 6: Tess's post goes out at post 1's time, and only hers.
+            Assert.Equal(0, (await RunAtAsync(Eastern(new DateTime(2703, 12, 6, 9, 30, 0)))).Posted);
+            Assert.Equal(1, (await RunAtAsync(Eastern(new DateTime(2703, 12, 6, 10, 30, 0)))).Posted);
+            Assert.Equal(0, (await RunAtAsync(Eastern(new DateTime(2703, 12, 6, 14, 30, 0)))).Posted);
+            Assert.Equal([slots[0]], await PostedAsync(slots));
+        }
+        finally
+        {
+            await SetModeAsync(organizer, SocialPlatform.Facebook, SocialPostingMode.Manual);
+        }
+    }
+
+    [Fact]
+    public async Task ATimeTravelSpotIsntAnnouncedOnceTimeTravelIsOver()
+    {
+        // Season 2704's December 24, post 2, taken on Christmas Day and in by the evening, but the platform was only switched to
+        // Automatic in the new year.
+        await TestSeasons.EnsureAsync(fixture, 2704, claimsOpen: false, season =>
+        {
+            var traveler = season.Slots.Single(s => s is { Day: 24, Part: 2 });
+            traveler.AuthorName = "Nell Newyear";
+            traveler.PostTitle = "Just in time";
+            traveler.PostUrl = "https://example.com/nell-2704";
+        });
+        int slotId;
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            var slot = await db.Slots.SingleAsync(s => s.SeasonYear == 2704 && s.Day == 24 && s.Part == 2, CancellationToken);
+            slotId = slot.Id;
+            var contributor = new Contributor
+            {
+                GithubUserId = 27041,
+                GithubLogin = "time-travel-nell",
+                Email = "time-travel-nell@example.com",
+                EmailVerifiedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.Contributors.Add(contributor);
+            await db.SaveChangesAsync(CancellationToken);
+
+            slot.ContributorId = contributor.Id;
+            db.ClaimRequests.Add(new ClaimRequest
+            {
+                SlotId = slotId,
+                ContributorId = contributor.Id,
+                DisplayName = "Nell Newyear",
+                Email = "time-travel-nell@example.com",
+                TermsAcceptedAt = DateTimeOffset.UtcNow,
+                TimingAcceptedAt = DateTimeOffset.UtcNow,
+                SubmittedAt = DateTimeOffset.UtcNow,
+                Status = ClaimRequestStatus.Approved,
+                DecidedAt = Eastern(new DateTime(2704, 12, 25, 9, 0, 0)),
+            });
+            db.BlurbChecks.Add(new BlurbCheck { SlotId = slotId, PostUrl = slot.PostUrl!, Status = BlurbStatus.Passed, StatusSince = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync(CancellationToken);
+        }
+
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+        await SetModeAsync(organizer, SocialPlatform.Facebook, SocialPostingMode.Automatic);
+        try
+        {
+            Assert.Equal(0, (await RunAtAsync(Eastern(new DateTime(2705, 1, 1, 14, 30, 0)))).Posted);
+            Assert.Empty(await PostedAsync([slotId]));
+
+            // The day before, it would have gone out.
+            Assert.Equal(1, (await RunAtAsync(Eastern(new DateTime(2704, 12, 31, 14, 30, 0)))).Posted);
+        }
+        finally
+        {
+            await SetModeAsync(organizer, SocialPlatform.Facebook, SocialPostingMode.Manual);
+        }
+    }
+
+    [Fact]
     public async Task TheSignUpsPostGoesOutAtTheTimeTheRunIsGiven()
     {
         // Season 2641's sign-ups open at midnight Eastern on November 1, 2641: centuries away by the real clock, but that

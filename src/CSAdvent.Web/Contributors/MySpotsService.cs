@@ -20,6 +20,12 @@ public sealed record MySpot(int SlotId, int Year, int Day, int Part, int SlotsPe
     public string Spot => SlotsPerDay > 1 ? $"December {Day}, {Year} · Post {Part}" : $"December {Day}, {Year}";
 
     public required SpotDeadlines Deadlines { get; init; }
+
+    /// <summary>They got it after its day was over, to fill in its post late (<see cref="TimeTravel"/>).</summary>
+    public bool IsTimeTravel { get; init; }
+
+    /// <summary>Its post can still be added or checked: its day isn't over, or it's a time-travel spot.</summary>
+    public bool IsOpenForItsPost => !IsDayOver || IsTimeTravel;
 }
 
 /// <summary>What happens when, for one spot, so its author knows their deadlines (#175). All follow a rehearsal.</summary>
@@ -27,7 +33,11 @@ public sealed record MySpot(int SlotId, int Year, int Day, int Part, int SlotsPe
 /// <param name="CheckBlurbFrom">When the blurb check first reads the post, in seasons with the rule.</param>
 /// <param name="RevealsAt">Midnight on its day. A backup who said yes takes a spot that still has no link then.</param>
 /// <param name="AnnouncedAt">When it's announced on social media: the deadline for its blurb.</param>
-public sealed record SpotDeadlines(DateTimeOffset AskBackupsFrom, DateTimeOffset CheckBlurbFrom, DateTimeOffset RevealsAt, DateTimeOffset AnnouncedAt);
+public sealed record SpotDeadlines(DateTimeOffset AskBackupsFrom, DateTimeOffset CheckBlurbFrom, DateTimeOffset RevealsAt, DateTimeOffset AnnouncedAt)
+{
+    /// <summary>When the season is finished: a time-travel spot's post has to be added by then (<see cref="TimeTravel"/>).</summary>
+    public DateTimeOffset SeasonEndsAt { get; init; }
+}
 
 /// <param name="SpotTaken">The spot has gone to someone else while the request waits for the organizers.</param>
 public sealed record MyRequest(int Id, int Year, int Day, int Part, int SlotsPerDay, DateTimeOffset SubmittedAt, bool SpotTaken)
@@ -66,6 +76,12 @@ public sealed record MySpotDetails(int SlotId, int Year, int Day, int Part, int 
 
     /// <summary>The new link they've asked for, while it waits for an organizer.</summary>
     public string? PendingLink { get; init; }
+
+    /// <summary>They got it after its day was over, to fill in its post late (<see cref="TimeTravel"/>).</summary>
+    public bool IsTimeTravel { get; init; }
+
+    /// <summary>Its post can still be added or checked: its day isn't over, or it's a time-travel spot.</summary>
+    public bool IsOpenForItsPost => !IsDayOver || IsTimeTravel;
 }
 
 public enum MySpotOutcome
@@ -102,6 +118,10 @@ public enum MySpotOutcome
 /// their verified GitHub email (spots an organizer added by hand). Saving links such a spot to them.
 /// </para>
 /// <para>
+/// A spot that never got a post can't get one once its day is over, except a time-travel spot (<see cref="TimeTravel"/>),
+/// whose author got it after its day to fill it in, until the season is finished.
+/// </para>
+/// <para>
 /// Once a post is revealed (#155), every link we share goes to it, so a new link waits for an organizer (a post link
 /// request), and a new title or summary shows straight away with an email to the organizers, in case it needs putting back.
 /// The test season saves straight away, since nothing in it is published.
@@ -114,6 +134,7 @@ public sealed class MySpotsService(
     EmailComposer composer,
     BackupService backups,
     PostLinkService postLinks,
+    TimeTravel timeTravel,
     IOptions<SiteOptions> site,
     IOptions<SocialPostingOptions> posting,
     IOptions<BlurbOptions> blurbOptions)
@@ -128,6 +149,7 @@ public sealed class MySpotsService(
             .ToListAsync(cancellationToken);
 
         var traffic = await TrafficAsync([.. spots.Select(s => s.Id)], cancellationToken);
+        var lateSpots = await TimeTravelAsync([.. spots.Where(s => schedule.IsDayOver(s.SeasonYear, s.Day) && !schedule.IsFinished(s.SeasonYear)).Select(s => s.Id)], cancellationToken);
         var requests = await db.ClaimRequests
             .AsNoTracking()
             .Where(r => r.ContributorId == contributorId && r.Status == ClaimRequestStatus.Pending)
@@ -152,6 +174,7 @@ public sealed class MySpotsService(
                     traffic.GetValueOrDefault(s.Id, PostTraffic.None))
                 {
                     Deadlines = DeadlinesOf(s.SeasonYear, s.Day, s.Part),
+                    IsTimeTravel = lateSpots.Contains(s.Id),
                 })],
             [.. requests.Where(r => !schedule.IsFinished(r.Year))]);
     }
@@ -160,7 +183,10 @@ public sealed class MySpotsService(
     public SpotDeadlines DeadlinesOf(int year, int day, int part)
     {
         var revealsAt = schedule.GetRevealTime(year, day);
-        return new SpotDeadlines(backups.GetAskStart(year, day), revealsAt - blurbOptions.Value.CheckFrom, revealsAt, BlurbRules.Deadline(schedule, posting.Value, year, day, part));
+        return new SpotDeadlines(backups.GetAskStart(year, day), revealsAt - blurbOptions.Value.CheckFrom, revealsAt, BlurbRules.Deadline(schedule, posting.Value, year, day, part))
+        {
+            SeasonEndsAt = schedule.GetDayEndTime(year, Season.DaysInAdvent),
+        };
     }
 
     /// <summary>
@@ -214,6 +240,7 @@ public sealed class MySpotsService(
         }
 
         var isPublished = IsPublished(slot);
+        var isDayOver = schedule.IsDayOver(slot.SeasonYear, slot.Day);
         return new MySpotDetails(
             slot.Id,
             slot.SeasonYear,
@@ -221,7 +248,7 @@ public sealed class MySpotsService(
             slot.Part,
             slot.Season.SlotsPerDay,
             schedule.IsRevealed(slot),
-            schedule.IsDayOver(slot.SeasonYear, slot.Day),
+            isDayOver,
             slot.Version,
             new MySpotForm
             {
@@ -235,6 +262,7 @@ public sealed class MySpotsService(
         {
             IsPublished = isPublished,
             PendingLink = isPublished ? await postLinks.GetPendingLinkAsync(contributorId, slot.Id, cancellationToken) : null,
+            IsTimeTravel = isDayOver && await timeTravel.IsTimeTravelAsync(slot.Id, cancellationToken),
         };
     }
 
@@ -248,8 +276,10 @@ public sealed class MySpotsService(
 
         var (title, url, summary) = (Clean(form.PostTitle), Clean(form.PostUrl), PostSummaries.Clean(form.PostSummary));
 
-        // A spot that never got a post can't get one once its day is over, when it's no longer announced or checked.
-        if (schedule.IsFinished(slot.SeasonYear) || (slot.PostUrl is null && url is not null && schedule.IsDayOver(slot.SeasonYear, slot.Day)))
+        // A spot that never got a post can't get one once its day is over, when it's no longer announced or checked, unless
+        // its author got it after its day to fill it in (TimeTravel).
+        if (schedule.IsFinished(slot.SeasonYear)
+            || (slot.PostUrl is null && url is not null && schedule.IsDayOver(slot.SeasonYear, slot.Day) && !await timeTravel.IsTimeTravelAsync(slot.Id, cancellationToken)))
         {
             return MySpotOutcome.TooLate;
         }
@@ -340,6 +370,21 @@ public sealed class MySpotsService(
         }
 
         return outcome;
+    }
+
+    /// <summary>Which of the spots, all with days that are over, are time-travel spots.</summary>
+    private async Task<HashSet<int>> TimeTravelAsync(List<int> slotIds, CancellationToken cancellationToken)
+    {
+        var found = new HashSet<int>();
+        foreach (var slotId in slotIds)
+        {
+            if (await timeTravel.IsTimeTravelAsync(slotId, cancellationToken))
+            {
+                found.Add(slotId);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>Each spot's visits and clicks, for its author.</summary>

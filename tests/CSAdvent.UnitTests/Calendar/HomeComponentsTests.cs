@@ -36,6 +36,22 @@ public sealed class HomeComponentsTests : BunitContext
     }
 
     [Fact]
+    public void OnceEveryUpcomingSpotIsTakenItOffersTheEarlierOnes()
+    {
+        // On December 24, December 25's spots are the last to come: take them, and the earlier days' gaps are what's left.
+        var december24 = new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.FromHours(-5));
+        var season = CalendarFixtures.BuildSeason(November1);
+        foreach (var slot in season.Slots.Where(s => s.Day == 25))
+        {
+            slot.AuthorName = "Noel";
+        }
+
+        var page = Render<CurrentSeason>(p => p.Add(c => c.Calendar, SeasonCalendar.From(season, CalendarFixtures.Schedule(december24))));
+
+        Assert.Contains("Every upcoming spot is taken, but 45 earlier spots are missing a post. Fill one in below!", page.Find("[role=status]").TextContent);
+    }
+
+    [Fact]
     public void SaysThatsAWrapOnceEveryDayIsRevealed()
     {
         var christmas = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.FromHours(-5));

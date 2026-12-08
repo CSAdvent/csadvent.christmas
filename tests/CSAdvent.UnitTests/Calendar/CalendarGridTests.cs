@@ -131,9 +131,30 @@ public sealed class CalendarGridTests : BunitContext
     {
         var grid = Render<CalendarGrid>(p => p.Add(c => c.Calendar, CalendarFixtures.Calendar(ClaimsOpened)));
 
-        Assert.Equal("claim/2026/11/2", grid.Find("#december-11 a[href^='claim/']").GetAttribute("href"));
-        // Revealed days can't be claimed any more.
-        Assert.Empty(grid.FindAll("#december-9 a[href^='claim/']"));
+        var claim = grid.Find("#december-11 a[href^='claim/']");
+        Assert.Equal("claim/2026/11/2", claim.GetAttribute("href"));
+        Assert.Contains("Claim this spot", claim.TextContent);
+    }
+
+    [Fact]
+    public void OffersRevealedDaysOpenSpotsToFillInUntilTheSeasonIsOver()
+    {
+        var grid = Render<CalendarGrid>(p => p.Add(c => c.Calendar, CalendarFixtures.Calendar(ClaimsOpened)));
+
+        // December 9 is over, and nobody has either spot: a gap that can still be filled in (time travel).
+        var fillIn = grid.FindAll("#december-9 a[href^='claim/']");
+        Assert.Equal(["claim/2026/9/1", "claim/2026/9/2"], fillIn.Select(a => a.GetAttribute("href")));
+        Assert.All(fillIn, a => Assert.Contains("Fill in this spot", a.TextContent));
+        Assert.Equal("Fill in December 9, post 2", fillIn[1].GetAttribute("aria-label"));
+
+        // Bob's spot is still his, so it's no post, not a gap.
+        Assert.Empty(grid.FindAll("#december-10 a[href^='claim/']"));
+
+        // Once the season is over, there's nothing to fill in.
+        var over = new DateTimeOffset(2026, 12, 26, 0, 0, 0, TimeSpan.FromHours(-5));
+        var finished = Render<CalendarGrid>(p => p.Add(c => c.Calendar, CalendarFixtures.Calendar(ClaimsOpened, now: over)));
+        Assert.Empty(finished.FindAll("a[href^='claim/']"));
+        Assert.Contains("No post", finished.Find("#december-9").TextContent);
     }
 
     [Fact]

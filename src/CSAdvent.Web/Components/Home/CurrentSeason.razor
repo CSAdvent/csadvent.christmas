@@ -20,6 +20,12 @@
         {
             @($"Sign-ups are open: {Calendar.OpenSpotCount} of {Calendar.SpotCount} spots are still available. Pick a day below and claim it.")
         }
+        else if (Calendar.CanClaim && Calendar.RevealedOpenSpotCount > 0)
+        {
+            @(Calendar.RevealedOpenSpotCount == 1
+                ? "Every upcoming spot is taken, but one earlier spot is missing a post. Fill it in below!"
+                : $"Every upcoming spot is taken, but {Calendar.RevealedOpenSpotCount} earlier spots are missing a post. Fill one in below!")
+        }
         else
         {
             @("Every spot is taken. Thank you!")

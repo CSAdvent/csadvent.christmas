@@ -46,7 +46,7 @@
                                 by <Author Entry="entry" />
                             </p>
                         }
-                        else if (entry.IsRevealed)
+                        else if (entry.IsRevealed && !(entry.IsOpen && Calendar.CanClaim))
                         {
                             @* Claiming a slot without publishing doesn't earn a credit, so the author isn't named. *@
                             <p class="text-sm italic text-slate-500">No post</p>
@@ -61,12 +61,13 @@
                         {
                             <p class="text-sm text-slate-600">You've requested this spot. <a href="my-spots" class="font-medium text-advent-700 underline">See My spots</a></p>
                         }
-                        else if (Calendar.AreClaimsOpen)
+                        else if (Calendar.CanClaim)
                         {
+                            @* A revealed day's open spot is a gap that can still be filled in, late (TimeTravel). *@
                             <a href="@CalendarLinks.Claim(Calendar.Year, day.Day, entry.Part)"
-                               aria-label="@($"Claim December {day.Day}{(Calendar.SlotsPerDay > 1 ? $", post {entry.Part}" : "")}")"
+                               aria-label="@($"{(entry.IsRevealed ? "Fill in" : "Claim")} December {day.Day}{(Calendar.SlotsPerDay > 1 ? $", post {entry.Part}" : "")}")"
                                class="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm font-medium text-slate-700 hover:border-advent-500 hover:text-advent-700">
-                                <span aria-hidden="true">+</span> Claim this spot
+                                <span aria-hidden="true">+</span> @(entry.IsRevealed ? "Fill in this spot" : "Claim this spot")
                             </a>
                         }
                         else

@@ -11,7 +11,9 @@ public enum ClaimAvailability
     Open,
     ClaimsNotOpen,
     AlreadyClaimed,
-    AlreadyRevealed,
+
+    /// <summary>The season is finished, so nothing in it can be claimed, not even for time travel (<see cref="TimeTravel"/>).</summary>
+    SeasonOver,
 }
 
 public enum ClaimOutcome
@@ -28,7 +30,14 @@ public enum ClaimOutcome
     TooManyThisHour,
 }
 
-public sealed record ClaimableSlot(int SlotId, int Year, int Day, int Part, int SlotsPerDay, ClaimAvailability Availability);
+public sealed record ClaimableSlot(int SlotId, int Year, int Day, int Part, int SlotsPerDay, ClaimAvailability Availability)
+{
+    /// <summary>Its day is over, so its post would be filled in late (<see cref="TimeTravel"/>).</summary>
+    public bool IsDayOver { get; init; }
+
+    /// <summary>The season's last day, the last one a time-travel spot's post can be added on.</summary>
+    public DateOnly LastDay { get; init; }
+}
 
 /// <summary>What the claim form shows and prefills for the signed-in contributor.</summary>
 public sealed record ClaimantDetails(string? VerifiedEmail, string? Bluesky, string? Mastodon, string? LinkedIn, string? Facebook, string? Reddit, string? X, string? DisplayName, string? WebsiteUrl);
@@ -49,10 +58,14 @@ public sealed class ClaimService(
     /// <summary>Requests one person can have waiting in a season.</summary>
     public int MaxPendingPerSeason => options.Value.MaxPendingPerSeason;
 
-    /// <summary>Whether the slot can be requested. The test season is always open, to the testers who can see it.</summary>
+    /// <summary>
+    /// Whether the slot can be requested: nobody has it, and the season isn't finished. One whose day is revealed, or over,
+    /// still can be, so a gap in the calendar can be filled in late (<see cref="TimeTravel"/>). The test season is always open,
+    /// to the testers who can see it.
+    /// </summary>
     public static ClaimAvailability CheckAvailability(Season season, Slot slot, AdventSchedule schedule) =>
         !(season.IsTest || schedule.AreClaimsOpen(season.ClaimsOpenAt)) ? ClaimAvailability.ClaimsNotOpen
-        : schedule.IsRevealed(slot) ? ClaimAvailability.AlreadyRevealed
+        : schedule.IsFinished(season.Year) ? ClaimAvailability.SeasonOver
         : slot.IsClaimed ? ClaimAvailability.AlreadyClaimed
         : ClaimAvailability.Open;
 
@@ -70,7 +83,11 @@ public sealed class ClaimService(
 
         return slot is null
             ? null
-            : new ClaimableSlot(slot.Id, year, day, part, slot.Season.SlotsPerDay, CheckAvailability(slot.Season, slot, schedule));
+            : new ClaimableSlot(slot.Id, year, day, part, slot.Season.SlotsPerDay, CheckAvailability(slot.Season, slot, schedule))
+            {
+                IsDayOver = schedule.IsDayOver(year, day),
+                LastDay = schedule.GetDate(year, Season.DaysInAdvent),
+            };
     }
 
     /// <summary>
@@ -106,7 +123,7 @@ public sealed class ClaimService(
             return ClaimOutcome.NoVerifiedEmail;
         }
 
-        // Check again on submit: the slot may have been claimed, or revealed, since the form was shown.
+        // Check again on submit: the slot may have been claimed, or the season finished, since the form was shown.
         var slot = await FindAsync(year, day, part, cancellationToken);
         if (slot is not { Availability: ClaimAvailability.Open })
         {

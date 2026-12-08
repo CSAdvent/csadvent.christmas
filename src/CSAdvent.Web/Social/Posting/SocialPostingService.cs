@@ -47,12 +47,17 @@ public enum PostOutcome
 /// <item>Never the test season: its entries must never reach C# Advent's real accounts.</item>
 /// <item>Only posts that passed the blurb check (#128), or that an organizer let through: a post that fails it, or hasn't been
 /// checked, waits, and goes out as soon as it passes that day.</item>
+/// <item>A time-travel spot's post, filled in after its day was over (<see cref="TimeTravel"/>), goes out once it's in and
+/// passed, from its part's time on any day, as long as time travel lasts (<see cref="AdventSchedule.GetTimeTravelEnd"/>). Being
+/// after its day, it opens by thanking its author for filling in a missing post. Nothing else is posted after its day: an
+/// organizer posts those, so a platform switched to Automatic mid-season never announces the days before.</item>
 /// </list>
 /// </summary>
 public sealed partial class SocialPostingService(
     AdventDbContext db,
     AdventSchedule schedule,
     SocialService social,
+    TimeTravel timeTravel,
     SocialPlatformModes modes,
     SocialPublishers publishers,
     SocialPostingAlerts alerts,
@@ -109,6 +114,36 @@ public sealed partial class SocialPostingService(
             }
         }
 
+        foreach (var year in years.Where(year => schedule.IsRevealed(year, 1, now) && now < schedule.GetTimeTravelEnd(year)))
+        {
+            run = await PostTimeTravelAsync(year, automatic, now, time, run, cancellationToken);
+        }
+
+        return run;
+    }
+
+    /// <summary>
+    /// Posts the season's time-travel spots (<see cref="TimeTravel"/>) whose posts are in and can be announced, from their
+    /// part's time of day, to the Automatic platforms they haven't gone out on.
+    /// </summary>
+    private async Task<SocialPostingRun> PostTimeTravelAsync(int year, List<SocialPlatform> automatic, DateTimeOffset now, TimeOnly time, SocialPostingRun run, CancellationToken cancellationToken)
+    {
+        var due = (await timeTravel.GetSeasonAsync(year, cancellationToken))
+            .Where(s => schedule.IsDayOver(year, s.Day, now) && time >= options.Value.TimeFor(s.Part))
+            .ToList();
+        foreach (var day in due.GroupBy(s => s.Day))
+        {
+            var slotIds = day.Select(s => s.SlotId).ToHashSet();
+            var announcements = await social.GetDayAsync(year, day.Key, now, cancellationToken);
+            foreach (var entry in announcements.Entries.Where(e => slotIds.Contains(e.SlotId) && e.CanAnnounce))
+            {
+                foreach (var platform in automatic)
+                {
+                    run = run.Add(await PostAsync(announcements, entry, platform, now, byOrganizer: false, cancellationToken));
+                }
+            }
+        }
+
         return run;
     }
 
@@ -137,8 +172,8 @@ public sealed partial class SocialPostingService(
 
     /// <summary>
     /// "Post now": posts an entry's announcement on a platform for an organizer, if it was never posted there. Automatic
-    /// posting only posts each entry on its day, so this is how one added after its day goes out (opening with its thanks,
-    /// <see cref="Announcement.IsLate"/>). Returns null if it can't be (<see cref="CanPostNow"/>), and
+    /// posting only posts each entry on its day (but for time-travel spots), so this is how one added after its day goes out
+    /// (opening with its thanks, <see cref="Announcement.IsLate"/>). Returns null if it can't be (<see cref="CanPostNow"/>), and
     /// <see cref="PostOutcome.Skipped"/> if it's already posted there or being posted, as after a second press.
     /// </summary>
     public async Task<PostOutcome?> PostNowAsync(int slotId, SocialPlatform platform, DateTimeOffset now, CancellationToken cancellationToken = default)

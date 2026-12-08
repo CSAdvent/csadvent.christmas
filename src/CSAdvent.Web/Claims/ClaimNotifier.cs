@@ -1,3 +1,4 @@
+using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Data;
 using CSAdvent.Web.Email;
@@ -26,7 +27,7 @@ public interface IClaimNotifier
 /// Emails contributors and organizers about claim requests, through the email queue (#152). The request is already saved
 /// when these run, so an email that can't be queued is logged (without personal details) and never undoes or blocks it.
 /// </summary>
-public sealed class EmailClaimNotifier(AdventDbContext db, EmailComposer composer, IOptions<SiteOptions> site) : IClaimNotifier
+public sealed class EmailClaimNotifier(AdventDbContext db, AdventSchedule schedule, EmailComposer composer, IOptions<SiteOptions> site) : IClaimNotifier
 {
     public async Task ClaimRequestedAsync(int claimRequestId, int year, int day, int part, CancellationToken cancellationToken)
     {
@@ -70,9 +71,13 @@ public sealed class EmailClaimNotifier(AdventDbContext db, EmailComposer compose
             cancellationToken);
     }
 
-    /// <summary>The request's details, with the spot it's for (an organizer can approve it into a different one).</summary>
-    private Task<ClaimEmailDetails?> LoadAsync(int claimRequestId, int year, int day, int part, CancellationToken cancellationToken) =>
-        db.ClaimRequests
+    /// <summary>
+    /// The request's details, with the spot it's for (an organizer can approve it into a different one), and whether its day is
+    /// over, so its post would be filled in late (<see cref="TimeTravel"/>).
+    /// </summary>
+    private async Task<ClaimEmailDetails?> LoadAsync(int claimRequestId, int year, int day, int part, CancellationToken cancellationToken)
+    {
+        var claim = await db.ClaimRequests
             .AsNoTracking()
             .Where(r => r.Id == claimRequestId)
             .Select(r => new ClaimEmailDetails(
@@ -87,6 +92,9 @@ public sealed class EmailClaimNotifier(AdventDbContext db, EmailComposer compose
                 part,
                 r.Slot.Season.SlotsPerDay))
             .SingleOrDefaultAsync(cancellationToken);
+
+        return claim is not null && schedule.IsDayOver(year, day) ? claim with { FillInBy = schedule.GetDate(year, Season.DaysInAdvent) } : claim;
+    }
 
     private static string About(int claimRequestId) => $"claim request {claimRequestId}";
 }

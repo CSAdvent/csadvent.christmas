@@ -1,5 +1,6 @@
 @page "/claim/{Year:int}/{Day:int}/{Part:int}"
 @attribute [Authorize]
+@using System.Globalization
 @using CSAdvent.Web.Auth
 @using CSAdvent.Web.Blurbs
 @using CSAdvent.Web.Claims
@@ -21,7 +22,7 @@
             {
                 ClaimAvailability.ClaimsNotOpen => "Sign-ups aren't open for this season.",
                 ClaimAvailability.AlreadyClaimed => "This spot has already been claimed. Pick another open spot on the calendar.",
-                _ => "This day has already been revealed, so it can't be claimed any more.",
+                _ => $"C# Advent {Year} is over, so its spots can't be claimed any more.",
             })
         </p>
     }
@@ -46,11 +47,25 @@
     else
     {
         <h1 class="text-3xl font-bold tracking-tight text-slate-900">Request December @Day, @Year</h1>
-        <p class="mt-2 max-w-2xl text-slate-600">
-            You're asking for @(_slot.SlotsPerDay > 1 ? $"post {Part} of {_slot.SlotsPerDay}" : "the post") on December @Day.
-            You don't need a topic or a post yet; you can add those later. The organizers review requests in the order they arrive,
-            and you can have up to @Claims.MaxPendingPerSeason waiting at once.
-        </p>
+        @if (_slot.IsDayOver)
+        {
+            @* Time travel: a gap in the calendar, filled in late (TimeTravel). *@
+            <p class="mt-2 max-w-2xl text-slate-600">
+                December @Day is over, but @(_slot.SlotsPerDay > 1 ? $"post {Part}" : "its post") never arrived, so you can fill it
+                in. Once the organizers approve your request, add your post on My spots by the end of @LastDay. It goes on the
+                calendar straight away, and we announce it@(BlurbRules.AppliesTo(Year) ? " once it has the C# Advent blurb" : ""),
+                thanking you for filling in a missing post. The organizers review requests in the order they arrive, and you can
+                have up to @Claims.MaxPendingPerSeason waiting at once.
+            </p>
+        }
+        else
+        {
+            <p class="mt-2 max-w-2xl text-slate-600">
+                You're asking for @(_slot.SlotsPerDay > 1 ? $"post {Part} of {_slot.SlotsPerDay}" : "the post") on December @Day.
+                You don't need a topic or a post yet; you can add those later. The organizers review requests in the order they arrive,
+                and you can have up to @Claims.MaxPendingPerSeason waiting at once.
+            </p>
+        }
 
         @if (_error is not null)
         {
@@ -151,12 +166,25 @@
                     <label class="flex items-start gap-3">
                         <InputCheckbox @bind-Value="Form!.AgreeToTiming" aria-describedby="timing-error" class="mt-1 size-4" />
                         <span>
-                            I'll publish my post on December @Day.
-                            <details class="mt-1 text-sm text-slate-600">
-                                <summary class="cursor-pointer text-advent-700">What this means</summary>
-                                Things happen, and sometimes people need to back out. If you can't deliver your post, let the organizers
-                                know as soon as you can. If your post isn't ready in time, your spot may go to someone on the backup list.
-                            </details>
+                            @if (_slot!.IsDayOver)
+                            {
+                                <text>I'll publish my post by @LastDay.</text>
+                                <details class="mt-1 text-sm text-slate-600">
+                                    <summary class="cursor-pointer text-advent-700">What this means</summary>
+                                    Its day is over, so publish it as soon as you can, and add it on My spots by the end of @LastDay. After
+                                    that, the season is over and the spot stays empty. If you can't deliver your post, let the organizers
+                                    know.
+                                </details>
+                            }
+                            else
+                            {
+                                <text>I'll publish my post on December @Day.</text>
+                                <details class="mt-1 text-sm text-slate-600">
+                                    <summary class="cursor-pointer text-advent-700">What this means</summary>
+                                    Things happen, and sometimes people need to back out. If you can't deliver your post, let the organizers
+                                    know as soon as you can. If your post isn't ready in time, your spot may go to someone on the backup list.
+                                </details>
+                            }
                         </span>
                     </label>
                     <div id="timing-error" class="ml-7"><ValidationMessage For="() => Form!.AgreeToTiming" /></div>
@@ -173,8 +201,9 @@
                             This post is part of the <a href="@BlurbRules.SiteUrl" class="text-advent-700 underline">@blurb.Calendar</a>: @blurb.Rest
                         </blockquote>
                         <p class="mt-2 text-slate-600">
-                            We check every post, and one without it when it's announced may go to a backup poster. Once you have a
-                            spot, this example is ready to copy on your My spots page.
+                            @(_slot.IsDayOver
+                                ? "We check every post, and only announce one that has it. Once you have a spot, this example is ready to copy on your My spots page."
+                                : "We check every post, and one without it when it's announced may go to a backup poster. Once you have a spot, this example is ready to copy on your My spots page.")
                         </p>
                     </div>
                 }
@@ -231,6 +260,9 @@
     private bool _posted;
 
     private bool CanRequest => _slot is { Availability: ClaimAvailability.Open } && _email is not null && _pending < Claims.MaxPendingPerSeason;
+
+    /// <summary>"December 25": the last day a time-travel spot's post can be added.</summary>
+    private string LastDay => _slot!.LastDay.ToString("MMMM d", CultureInfo.InvariantCulture);
 
     protected override async Task OnInitializedAsync()
     {

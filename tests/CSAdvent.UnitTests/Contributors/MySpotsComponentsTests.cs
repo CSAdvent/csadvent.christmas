@@ -84,6 +84,34 @@ public sealed class MySpotsComponentsTests : BunitContext
     }
 
     [Fact]
+    public void ATimeTravelSpotIsDueByTheEndOfTheSeasonAndAnnouncedOnceItsIn()
+    {
+        Clock.SetUtcNow(new DateTimeOffset(2026, 12, 9, 9, 0, 0, Eastern));
+        var spot = Spot(postUrl: null, isDayOver: true) with
+        {
+            Deadlines = December6 with { SeasonEndsAt = new(2026, 12, 26, 0, 0, 0, Eastern) },
+            IsTimeTravel = true,
+        };
+
+        Assert.True(spot.IsOpenForItsPost);
+        Assert.Equal(
+            [
+                "Add your post's link before midnight Eastern, December 26, when the season ends.",
+                "Announced once its link is in and it has the blurb.",
+            ],
+            Deadlines(spot));
+        Assert.Equal(["Announced once its link is in."], Deadlines(spot with { PostUrl = "https://example.com/spans" }, checksBlurb: false));
+    }
+
+    [Fact]
+    public void ASpotWhoseDayIsOverIsClosedToItsPostUnlessItsATimeTravelSpot()
+    {
+        Assert.True(Spot(postUrl: null).IsOpenForItsPost);
+        Assert.False(Spot(postUrl: null, isDayOver: true).IsOpenForItsPost);
+        Assert.True((Spot(postUrl: null, isDayOver: true) with { IsTimeTravel = true }).IsOpenForItsPost);
+    }
+
+    [Fact]
     public void TheBlurbComesInOneFormatAtATime()
     {
         var box = Render<SuggestedBlurbBox>(p => p.Add(c => c.Year, 2026).Add(c => c.SlotsPerDay, 2));

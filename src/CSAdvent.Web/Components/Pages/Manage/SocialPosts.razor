@@ -65,6 +65,13 @@
     {
         <section class="mt-10">
             <h2 class="text-xl font-semibold text-slate-900">Post @entry.Part: @entry.Title <span class="font-normal text-slate-500">by @entry.Author</span></h2>
+            @if (entry.IsTimeTravel)
+            {
+                <p class="mt-1 text-sm text-slate-600">
+                    <span class="rounded-full bg-advent-100 px-2 py-0.5 text-xs font-semibold text-advent-800">Time travel</span>
+                    Its author took the spot after its day was over, to fill it in, so it's announced automatically once it's ready.
+                </p>
+            }
             @if (entry.Blurb is { } blurb)
             {
                 <p class="mt-1 flex flex-wrap items-center gap-2 text-sm">
@@ -186,7 +193,7 @@
                                 }
                                 else if (automatic)
                                 {
-                                    <p class="mb-2 text-sm text-slate-600">@(entry.CanAnnounce ? AutomaticNote(day, entry.Part) : BlurbNote(day))</p>
+                                    <p class="mb-2 text-sm text-slate-600">@(entry.CanAnnounce ? AutomaticNote(day, entry) : BlurbNote(day, entry))</p>
                                 }
                                 @if (posted is null && SocialPostingService.CanPostNow(day, entry, posting))
                                 {
@@ -281,26 +288,47 @@ else if (_loaded)
 
     private SocialPostingMode ModeOf(SocialPlatform platform) => _platforms.SingleOrDefault(p => p.Platform == platform)?.Mode ?? SocialPostingMode.Manual;
 
-    /// <summary>When an entry not posted yet goes out on a platform in Automatic mode. Only on its day, so never once that's passed.</summary>
-    private string AutomaticNote(AnnouncementDay day, int part)
+    /// <summary>
+    /// When an entry not posted yet goes out on a platform in Automatic mode. Only on its day, so never once that's passed,
+    /// except a time-travel spot's (TimeTravel), from its part's time on any day.
+    /// </summary>
+    private string AutomaticNote(AnnouncementDay day, EntryAnnouncements entry)
     {
-        var date = Schedule.GetDate(day.Year, day.Day);
+        var (date, part) = (Schedule.GetDate(day.Year, day.Day), entry.Part);
+        var isTime = TimeOnly.FromDateTime(Schedule.ToLocalTime(Clock.GetUtcNow()).DateTime) >= Posting.Value.TimeFor(part);
+        if (Schedule.Today > date && entry.IsTimeTravel && Clock.GetUtcNow() < Schedule.GetTimeTravelEnd(day.Year))
+        {
+            return isTime
+                ? "Filled in after its day, so it posts automatically within a few minutes. Or post it by hand and mark it below."
+                : $"Filled in after its day, so it posts automatically at {Time(part)} Eastern. Or post it by hand and mark it below.";
+        }
+
         if (Schedule.Today > date)
         {
             return "Its day has passed, so it isn't posted automatically. If it should still go out, post it now, or post it by hand and mark it below.";
         }
 
-        var due = Schedule.Today == date && TimeOnly.FromDateTime(Schedule.ToLocalTime(Clock.GetUtcNow()).DateTime) >= Posting.Value.TimeFor(part);
+        var due = Schedule.Today == date && isTime;
         return due
             ? "Posts automatically within a few minutes. Or post it by hand and mark it below."
             : $"Posts automatically at {Time(part)} Eastern on December {day.Day}. Or post it by hand and mark it below.";
     }
 
-    /// <summary>For a post whose blurb check hasn't passed. Checks stop when its day is over, so a late one is checked by hand.</summary>
-    private string BlurbNote(AnnouncementDay day) =>
-        Schedule.Today > Schedule.GetDate(day.Year, day.Day)
-            ? "Its day has passed, so its blurb isn't checked automatically. Check it or decide (above), then post it now, or post it by hand and mark it below."
-            : "Waiting for its blurb check before it's posted automatically. Or post it by hand and mark it below.";
+    /// <summary>
+    /// For a post whose blurb check hasn't passed. Checks stop when its day is over, so a late one is checked by hand,
+    /// except a time-travel post's, which go on until the end of December.
+    /// </summary>
+    private string BlurbNote(AnnouncementDay day, EntryAnnouncements entry)
+    {
+        if (Schedule.Today <= Schedule.GetDate(day.Year, day.Day))
+        {
+            return "Waiting for its blurb check before it's posted automatically. Or post it by hand and mark it below.";
+        }
+
+        return entry.IsTimeTravel && Clock.GetUtcNow() < Schedule.GetTimeTravelEnd(day.Year)
+            ? "Filled in after its day, so it's still checked for its blurb, and posted automatically once it passes. Or decide (above), then post it now, or post it by hand and mark it below."
+            : "Its day has passed, so its blurb isn't checked automatically. Check it or decide (above), then post it now, or post it by hand and mark it below.";
+    }
 
     /// <summary>"10 AM", or "2:30 PM".</summary>
     private string Time(int part) =>

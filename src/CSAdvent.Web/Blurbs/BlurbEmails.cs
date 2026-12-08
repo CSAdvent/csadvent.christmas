@@ -9,7 +9,11 @@ namespace CSAdvent.Web.Blurbs;
 
 /// <summary>A post, as the blurb emails describe it.</summary>
 /// <param name="Deadline">When the blurb is due, already in the reveal time zone: "10:00 AM Eastern on December 6".</param>
-public sealed record BlurbPost(int SlotId, BackupSpot Spot, string? Title, string Url, string Deadline);
+public sealed record BlurbPost(int SlotId, BackupSpot Spot, string? Title, string Url, string Deadline)
+{
+    /// <summary>It was filled in after its day (<see cref="Claims.TimeTravel"/>), so it has no deadline: it's announced once it passes.</summary>
+    public bool IsLate { get; init; }
+}
 
 /// <summary>A backup standing by to take a spot, with their post.</summary>
 public sealed record BlurbBackup(string Name, string? PostTitle, string PostUrl);
@@ -66,7 +70,7 @@ public static class BlurbEmails
             Paragraph(detail),
             Paragraph(
                 $"It isn't announced automatically until it passes or you decide. Open it, look at the post, and mark it as passed or " +
-                $"missing. Its deadline is {post.Deadline}."),
+                (post.IsLate ? "missing. It was filled in after its day, so it's announced as soon as it passes." : $"missing. Its deadline is {post.Deadline}.")),
             Button("Decide", Entry(post, site)),
         ],
         Reason = ForOrganizers,

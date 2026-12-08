@@ -174,12 +174,12 @@ or anyone they invite to help (Organizers on the Site, below).
     it timed out, the connection dropped or the platform had a server error, or the app restarted mid-post. It may be up,
     so it isn't tried again by itself. Look for it on C# Advent's account: if it's there, **Mark as posted** (paste its
     link); if it isn't, **Retry now**. Bluesky looks for an earlier try's post before posting again, so it just retries.
-  - **An entry that missed its day** (added after it, say) is never posted automatically: automatic posting only posts
-    each day's entries on that day. Open its day on `/manage/social` and press **Post now** on each platform that can post
+  - **An entry that missed its day** (added after it, say) isn't posted automatically, unless someone took its spot after
+    its day (see Time travel, below): automatic posting only posts each day's entries on that day. Open its day on `/manage/social` and press **Post now** on each platform that can post
     automatically, then post LinkedIn and Reddit by hand. Anything posted after its day opens with "A little time travel,
     thanks to … for filling in a missing post!", mentioning the author's account where the platform can, or else naming
-    them (not on Reddit, whose post is only a title). Blurb checks stop when the day ends, so for a 2026-or-later entry
-    press **Check now** (or decide) on its entry page first; Post now waits until it passes.
+    them (not on Reddit, whose post is only a title). Blurb checks stop when the day ends (but for time travel), so for a
+    2026-or-later entry press **Check now** (or decide) on its entry page first; Post now waits until it passes.
   - **Links go straight to the post:** a social post (or RSS item) links the entry's page on our site, so the preview shows
     our card, but readers following it land on the author's post, counted as a click. So do you, signed in as an
     organizer. Only link previews get the entry's page; the spot's tools are at `/manage/entries`.
@@ -210,6 +210,18 @@ or anyone they invite to help (Organizers on the Site, below).
   - **An author who won't add it** (they reply to the email): **Use a backup** on the entry's page hands the spot to the next
     backup who accepts, straight away. **Announce anyway** lets a post through without it.
 - **A spot that ends up empty** can be filled from the backup list, or released, at `/manage/entries`.
+- **Time travel: filling in a day that's over.** An open spot on a day that's over shows **Fill in this spot** on the
+  calendar until the end of December 25, and a request for it arrives like any other, saying its day is over. Approve it
+  by the end of December 25 (after that, approving is refused). The author gets an approval email of its own, publishes
+  when they're ready, and adds the post on My spots by the end of December 25.
+  - **Its blurb is checked** every 15 minutes until it passes. Nobody's emailed about a missing blurb (the author sees it
+    on My spots), but you still get the email when Claude is unsure or the post couldn't be checked: decide on the entry's
+    page.
+  - **The Automatic platforms post it** once it's in and passed (or you let it through): at 10 AM (post 1) or 2 PM (post
+    2) Eastern, or as soon as it's ready after that, until December 31, opening with the time-travel thanks.
+    `/manage/social` marks it **Time travel**. Post LinkedIn and Reddit by hand, as usual.
+  - **Only someone who took the spot after its day** can add a post late. An author who missed their own day still can't;
+    to give that day to someone new, **release** it at `/manage/entries`, which opens it up to be filled in.
 - **Wayback Machine snapshots** (#261) need nothing from you: each post is saved at the Wayback Machine on its day, once
   the blurb check has passed it (or you let it through), or else once its day is over. Each entry's page shows its
   snapshots under **Wayback Machine snapshots**. One the Wayback Machine can't save is tried again over about 15 hours,

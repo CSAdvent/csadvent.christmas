@@ -94,6 +94,7 @@ public sealed class OptOutAwareEmailSenderTests
                 ClaimEmails.Received(claim, Site),
                 ClaimEmails.Approved(claim, Site),
                 ClaimEmails.Approved(claim with { Day = 5, RequestedDay = 3, RequestedPart = 1 }, Site),
+                ClaimEmails.Approved(claim with { FillInBy = new DateOnly(2026, 12, 25) }, Site),
                 ClaimEmails.Declined(claim, ClaimDeclineReason.SpotTaken, Site),
                 ClaimEmails.Declined(claim, ClaimDeclineReason.SeasonFull, Site),
                 ClaimEmails.Declined(claim, ClaimDeclineReason.NotApproved, Site),

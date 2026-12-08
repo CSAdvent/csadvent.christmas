@@ -22,6 +22,15 @@ public sealed record SeasonCalendar(
     /// <summary>Spots nobody has claimed whose day hasn't been revealed yet, so they can still be claimed.</summary>
     public int OpenSpotCount => Days.Sum(day => day.Entries.Count(entry => entry.IsOpen && !entry.IsRevealed));
 
+    /// <summary>Spots nobody has claimed whose day has been revealed, which can still be filled in late while <see cref="CanClaim"/> (<see cref="Claims.TimeTravel"/>).</summary>
+    public int RevealedOpenSpotCount => Days.Sum(day => day.Entries.Count(entry => entry.IsOpen && entry.IsRevealed));
+
+    /// <summary>The season is over (<see cref="AdventSchedule.IsFinished"/>): nothing in it can be claimed any more.</summary>
+    public bool IsFinished { get; init; }
+
+    /// <summary>Open spots can be requested: sign-ups are open and the season isn't over, revealed days included.</summary>
+    public bool CanClaim => AreClaimsOpen && !IsFinished;
+
     /// <summary>When the calendar was put together: what "now" means for its reveals.</summary>
     public DateTimeOffset GeneratedAt { get; init; }
 
@@ -58,6 +67,7 @@ public sealed record SeasonCalendar(
                     [.. day.OrderBy(slot => slot.Part).Select(slot => CalendarEntry.From(slot, schedule.IsRevealed(slot, now)))]))])
         {
             GeneratedAt = now,
+            IsFinished = schedule.IsFinished(season.Year, now),
         };
     }
 }
