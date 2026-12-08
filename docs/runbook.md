@@ -172,6 +172,12 @@ or anyone they invite to help (Organizers on the Site, below).
     it timed out, the connection dropped or the platform had a server error, or the app restarted mid-post. It may be up,
     so it isn't tried again by itself. Look for it on C# Advent's account: if it's there, **Mark as posted** (paste its
     link); if it isn't, **Retry now**. Bluesky looks for an earlier try's post before posting again, so it just retries.
+  - **An entry that missed its day** (added after it, say) is never posted automatically: automatic posting only posts
+    each day's entries on that day. Open its day on `/manage/social` and press **Post now** on each platform that can post
+    automatically, then post LinkedIn and Reddit by hand. Anything posted after its day opens with "A little time travel,
+    thanks to … for filling in a missing post!", mentioning the author's account where the platform can, or else naming
+    them (not on Reddit, whose post is only a title). Blurb checks stop when the day ends, so for a 2026-or-later entry
+    press **Check now** (or decide) on its entry page first; Post now waits until it passes.
   - **Links go straight to the post:** a social post (or RSS item) links the entry's page on our site, so the preview shows
     our card, but readers following it land on the author's post, counted as a click. So do you, signed in as an
     organizer. Only link previews get the entry's page; the spot's tools are at `/manage/entries`.

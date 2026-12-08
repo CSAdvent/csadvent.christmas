@@ -80,16 +80,23 @@ public sealed class SocialService(
         // Seasons with the blurb rule hold each post until its check passes; one not checked yet is waiting.
         var checks = blurbs.IsEnabled && BlurbRules.AppliesTo(year) ? await blurbs.GetSeasonAsync(year, cancellationToken) : null;
 
+        // Once the day is over, anything posted is late and opens by thanking the author, except what went out on the day,
+        // which the page shows as it was posted.
+        var dayEnds = schedule.GetDayEndTime(year, day);
         var entries = slots.Select(s =>
         {
             var announcement = new Announcement(year, day, s.Part, s.SlotsPerDay, s.Title, s.Author, s.Accounts ?? AuthorAccounts.None, site.Value.BaseUrl) { Summary = s.Summary };
+            var posted = posts.Where(p => p.SlotId == s.Id).ToDictionary(p => p.Platform);
             return new EntryAnnouncements(
                 s.Id,
                 s.Part,
                 s.Title,
                 s.Author,
-                [.. Enum.GetValues<SocialPlatform>().Select(platform => AnnouncementFormatter.Format(announcement, platform, accounts.Value))],
-                posts.Where(p => p.SlotId == s.Id).ToDictionary(p => p.Platform),
+                [.. Enum.GetValues<SocialPlatform>().Select(platform => AnnouncementFormatter.Format(
+                    announcement with { IsLate = now >= dayEnds && (posted.GetValueOrDefault(platform) is not { Status: SocialPostStatus.Posted } post || post.At >= dayEnds) },
+                    platform,
+                    accounts.Value))],
+                posted,
                 checks is null ? null : checks.GetValueOrDefault(s.Id, new BlurbState(BlurbStatus.Waiting, null, now, null, null, false)))
             {
                 Summary = s.Summary,

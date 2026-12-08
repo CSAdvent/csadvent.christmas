@@ -136,6 +136,52 @@ public sealed partial class SocialPostingService(
     }
 
     /// <summary>
+    /// "Post now": posts an entry's announcement on a platform for an organizer, if it was never posted there. Automatic
+    /// posting only posts each entry on its day, so this is how one added after its day goes out (opening with its thanks,
+    /// <see cref="Announcement.IsLate"/>). Returns null if it can't be (<see cref="CanPostNow"/>), and
+    /// <see cref="PostOutcome.Skipped"/> if it's already posted there or being posted, as after a second press.
+    /// </summary>
+    public async Task<PostOutcome?> PostNowAsync(int slotId, SocialPlatform platform, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var slot = await db.Slots.AsNoTracking()
+            .Where(s => s.Id == slotId)
+            .Select(s => new { s.SeasonYear, s.Day })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (slot is null)
+        {
+            return null;
+        }
+
+        var announcements = await social.GetDayAsync(slot.SeasonYear, slot.Day, now, cancellationToken);
+        if (announcements.Entries.SingleOrDefault(e => e.SlotId == slotId) is not { } entry)
+        {
+            return null;
+        }
+
+        if (entry.Posted.ContainsKey(platform))
+        {
+            return PostOutcome.Skipped;
+        }
+
+        var posting = (await modes.GetAsync(cancellationToken)).Single(p => p.Platform == platform);
+        return CanPostNow(announcements, entry, posting)
+            ? await PostAsync(announcements, entry, platform, now, byOrganizer: true, cancellationToken)
+            : null;
+    }
+
+    /// <summary>
+    /// Whether an organizer can post an entry's announcement on a platform now (<see cref="PostNowAsync"/>): never posted there,
+    /// on a platform that can post automatically and isn't Off (Manual too, like the season posts), and, as automatic posting
+    /// would, once it's revealed and its blurb check passed or an organizer let it through. Never the test season.
+    /// </summary>
+    public static bool CanPostNow(AnnouncementDay day, EntryAnnouncements entry, PlatformPosting platform) =>
+        day.Year != Season.TestYear
+        && day.IsRevealed
+        && platform is { CanPostAutomatically: true, Mode: not SocialPostingMode.Off }
+        && entry.CanAnnounce
+        && !entry.Posted.ContainsKey(platform.Platform);
+
+    /// <summary>
     /// Posts a test post on the platform for an organizer to see: formatted exactly as automatic posting formats an
     /// announcement, but plainly a test, about no entry, linking to a page of its own (<see cref="Announcement.Test"/>). It's a
     /// real, public post, so it's for checking before the season. Returns the platform's error, or null if it went out.

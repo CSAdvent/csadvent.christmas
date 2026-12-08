@@ -9,8 +9,8 @@ namespace CSAdvent.IntegrationTests;
 
 /// <summary>
 /// Automatic posting (#61), in dry-run mode: the tests never reach a real account. Uses Facebook (SocialTests marks Bluesky
-/// and Mastodon by hand) and a December 2025 day no other test reads, seasons 2640 and 2641 for runs at a time the real
-/// clock hasn't reached (#184), and seasons 2660 and 2661 for the spots left.
+/// and Mastodon by hand) and December 2025 days no other test reads, seasons 2640 and 2641 for runs at a time the real
+/// clock hasn't reached (#184), seasons 2660 and 2661 for the spots left, and season 2662 for an entry not revealed yet.
 /// </summary>
 public sealed partial class SocialPostingTests(AppHostFixture fixture)
 {
@@ -183,6 +183,66 @@ public sealed partial class SocialPostingTests(AppHostFixture fixture)
 
         // Pressing it again, once it's posted, posts nothing more.
         await PostSlotFormAsync(organizer, page, "/manage/social/retry", slotId, page);
+        Assert.Equal(post.At, (await FacebookPostAsync(slotId)).At);
+    }
+
+    [Fact]
+    public async Task AnOrganizerPostsAnEntryThatMissedItsDayAndItThanksTheAuthor()
+    {
+        // December 13, 2025's post 1 was never announced: automatic posting only posts each entry on its day, so an entry added
+        // after it never goes out by itself.
+        const string page = "/manage/social?year=2025&day=13";
+        int slotId;
+        string author;
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            var slot = await db.Slots.AsNoTracking().SingleAsync(s => s.SeasonYear == 2025 && s.Day == 13 && s.Part == 1, CancellationToken);
+            (slotId, author) = (slot.Id, slot.AuthorName!);
+        }
+
+        // Season 2662's December 3 is centuries from its reveal.
+        await TestSeasons.EnsureAsync(fixture, 2662, claimsOpen: false, season =>
+        {
+            var slot = season.Slots.Single(s => s is { Day: 3, Part: 1 });
+            slot.AuthorName = "Grace Hopper";
+            slot.PostTitle = "Compilers from the future";
+            slot.PostUrl = "https://example.com/compilers-2662";
+        });
+        int unrevealedId;
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            unrevealedId = await db.Slots.Where(s => s.SeasonYear == 2662 && s.Day == 3 && s.Part == 1).Select(s => s.Id).SingleAsync(CancellationToken);
+        }
+
+        // It opens by thanking its author, named, since the archive's authors have no accounts linked.
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+        var before = System.Net.WebUtility.HtmlDecode(await organizer.GetPageAsync(page));
+        Assert.Contains($"A little time travel, thanks to {CSAdvent.Web.Social.AnnouncementFormatter.Inert(author)} for filling in a missing post!", before);
+        Assert.Contains("Post now (dry run)", before);
+
+        // Someone who isn't an organizer can't post it.
+        using (var nosy = await fixture.SignInAsync("social-post-now-nosy", 266201))
+        {
+            var refused = await PostSlotFormAsync(nosy, "/announcements", "/manage/social/post", slotId, page);
+            Assert.StartsWith("/access-denied", TestBrowser.PathOf(refused.Headers.Location!));
+            Assert.Null(await FindFacebookPostAsync(slotId));
+        }
+
+        // Nor can anyone post an entry before its reveal.
+        var early = await PostSlotFormAsync(organizer, page, "/manage/social/post", unrevealedId, page);
+        Assert.Equal($"{page}&error=cannot-post", TestBrowser.PathOf(early.Headers.Location!));
+        Assert.Null(await FindFacebookPostAsync(unrevealedId));
+
+        // Post now posts it (dry run), like automatic posting, and comes back to the page without an error.
+        var posted = await PostSlotFormAsync(organizer, page, "/manage/social/post", slotId, page);
+        Assert.Equal(page, TestBrowser.PathOf(posted.Headers.Location!));
+        var post = await FacebookPostAsync(slotId);
+        Assert.Equal((SocialPostStatus.Posted, 1, "automation", (string?)null), (post.Status, post.Attempts, post.MarkedBy, post.Error));
+        Assert.Contains("Posted automatically", await organizer.GetPageAsync(page));
+
+        // Pressing it again, as with a double click, posts nothing more, and isn't an error.
+        var again = await PostSlotFormAsync(organizer, page, "/manage/social/post", slotId, page);
+        Assert.Equal(page, TestBrowser.PathOf(again.Headers.Location!));
         Assert.Equal(post.At, (await FacebookPostAsync(slotId)).At);
     }
 
@@ -554,10 +614,13 @@ public sealed partial class SocialPostingTests(AppHostFixture fixture)
         Assert.True(expected.Any(page.Contains), $"The page doesn't say \"{string.Join("\" or \"", expected)}\".");
     }
 
-    private async Task<SocialPost> FacebookPostAsync(int slotId)
+    private async Task<SocialPost> FacebookPostAsync(int slotId) =>
+        await FindFacebookPostAsync(slotId) ?? throw new InvalidOperationException($"Slot {slotId} has no Facebook post.");
+
+    private async Task<SocialPost?> FindFacebookPostAsync(int slotId)
     {
         await using var db = await fixture.CreateDbContextAsync();
-        return await db.SocialPosts.AsNoTracking().SingleAsync(p => p.SlotId == slotId && p.Platform == SocialPlatform.Facebook, CancellationToken);
+        return await db.SocialPosts.AsNoTracking().SingleOrDefaultAsync(p => p.SlotId == slotId && p.Platform == SocialPlatform.Facebook, CancellationToken);
     }
 
     /// <summary>Posts one of the social page's plain per-entry forms, with an antiforgery token from <paramref name="tokenPage"/>.</summary>
