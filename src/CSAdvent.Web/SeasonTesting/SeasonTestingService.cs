@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using CSAdvent.Web.Auth;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Data;
 using CSAdvent.Web.Manage;
@@ -10,9 +9,9 @@ using Microsoft.EntityFrameworkCore;
 namespace CSAdvent.Web.SeasonTesting;
 
 /// <summary>What's been done in the test season: everything resetting it deletes.</summary>
-public sealed record TestActivity(int Spots, int Requests, int BackupPosters, int BackupOffers, int Emails, int Visits, int SocialPosts)
+public sealed record TestActivity(int Spots, int Requests, int Emails, int Visits, int SocialPosts)
 {
-    public bool IsEmpty => Spots + Requests + BackupPosters + BackupOffers + Emails + Visits + SocialPosts == 0;
+    public bool IsEmpty => Spots + Requests + Emails + Visits + SocialPosts == 0;
 }
 
 public sealed record TestingView(DateTimeOffset StartedAt, DateOnly RehearsalStartsOn, IReadOnlyList<TesterView> Testers, TestActivity Activity);
@@ -41,7 +40,6 @@ public sealed class SeasonTestingService(
     TimeProvider timeProvider,
     BlurbCheckService blurbs,
     ReminderService reminders,
-    BackupService backups,
     MorningDigest digest)
 {
     private const int Year = Season.TestYear;
@@ -138,21 +136,20 @@ public sealed class SeasonTestingService(
 
     /// <summary>
     /// Does what the worker would do now for the test season, and only the test season (#162), rather than waiting up to 15
-    /// minutes: checks its posts for the blurb first, as the worker does, so the daily email and the backups see the answer,
-    /// then sends its due reminders and backup asks, and the organizers' morning digest for the rehearsal's day if it's due (#171).
+    /// minutes: checks its posts for the blurb first, as the worker does, so the daily email sees the answer, then sends its due
+    /// reminders, and the organizers' morning digest for the rehearsal's day if it's due (#171).
     /// </summary>
-    public async Task<(BlurbRun Blurbs, ReminderRun Reminders, BackupRun Backups, int Digests)> RunNowAsync(CancellationToken cancellationToken = default)
+    public async Task<(BlurbRun Blurbs, ReminderRun Reminders, int Digests)> RunNowAsync(CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
         var checkedPosts = await blurbs.RunAsync(now, Year, cancellationToken);
         var sent = await reminders.RunAsync(now, Year, cancellationToken);
-        var asked = await backups.RunAsync(now, Year, cancellationToken);
-        return (checkedPosts, sent, asked, await digest.RunAsync(now, Year, cancellationToken));
+        return (checkedPosts, sent, await digest.RunAsync(now, Year, cancellationToken));
     }
 
     /// <summary>
-    /// Deletes everything done in the test season: every spot is open again, and the requests, backup list, offers, sent
-    /// emails, visits and social posts are gone. The season, its rehearsal and its testers stay. Returns what was deleted, or
+    /// Deletes everything done in the test season: every spot is open again, and the requests, sent emails, visits and social
+    /// posts are gone. The season, its rehearsal and its testers stay. Returns what was deleted, or
     /// null if there's no test season.
     /// </summary>
     public async Task<TestActivity?> ResetAsync(CancellationToken cancellationToken = default)
@@ -215,12 +212,13 @@ public sealed class SeasonTestingService(
     }
 
     /// <summary>
-    /// Deletes the requests, backup list, offers and rounds, sent emails, visits, social posts, blurb checks (and the ones
-    /// authors asked for) and contacts of the test season's spots.
+    /// Deletes the requests, sent emails, visits, social posts, blurb checks (and the ones authors asked for) and contacts of
+    /// the test season's spots, and anything left on its old backup list.
     /// </summary>
     private async Task DeleteActivityAsync(CancellationToken token)
     {
-        // Offers point at both the backup list and the spots, so they go first.
+        // The backup posters are gone, but a rehearsal from before then may have left some behind, until their tables are
+        // dropped. Offers point at both the backup list and the spots, so they go first.
         await db.BackupOffers.Where(o => o.Slot.SeasonYear == Year).ExecuteDeleteAsync(token);
         await db.BackupRounds.Where(r => r.Slot.SeasonYear == Year).ExecuteDeleteAsync(token);
         await db.Substitutes.Where(s => s.SeasonYear == Year).ExecuteDeleteAsync(token);
@@ -251,8 +249,6 @@ public sealed class SeasonTestingService(
     private async Task<TestActivity> GetActivityAsync(CancellationToken cancellationToken) => new(
         await db.Slots.CountAsync(s => s.SeasonYear == Year && (s.AuthorName != null || s.ContributorId != null || s.DroppedOutAt != null || s.PostUrl != null), cancellationToken),
         await db.ClaimRequests.CountAsync(r => r.Slot.SeasonYear == Year, cancellationToken),
-        await db.Substitutes.CountAsync(s => s.SeasonYear == Year, cancellationToken),
-        await db.BackupOffers.CountAsync(o => o.Slot.SeasonYear == Year, cancellationToken),
         await db.SentReminders.CountAsync(r => r.Slot != null && r.Slot.SeasonYear == Year, cancellationToken),
         await db.EntryHits.CountAsync(h => h.Slot.SeasonYear == Year, cancellationToken),
         await db.SocialPosts.CountAsync(p => p.Slot.SeasonYear == Year, cancellationToken));

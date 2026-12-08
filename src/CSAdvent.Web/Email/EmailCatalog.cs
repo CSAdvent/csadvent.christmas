@@ -1,4 +1,3 @@
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Claims;
 using CSAdvent.Web.Content;
@@ -33,11 +32,9 @@ public static class EmailCatalog
         Part: 1,
         SlotsPerDay: 2);
 
-    private static readonly BackupSpot SampleSpot = new(2026, 12, 2, 2);
-
     private static readonly BlurbPost SampleBlurbPost = new(
         42,
-        new BackupSpot(2026, 6, 1, 2),
+        new BlurbSpot(2026, 6, 1, 2),
         "Span<T> all the way down",
         "https://example.com/span",
         "10:00 AM Eastern on December 6");
@@ -166,66 +163,6 @@ public static class EmailCatalog
                 new PostChangeDetails(42, "Ada Lovelace", 2026, 3, 1, 2, "Pattern matchnig all the way down", "Pattern matching all the way down", null, "Switch expressions, list patterns and more."),
                 site)),
         new(
-            "backup-signed-up",
-            "Joined the backup list",
-            "Right after someone joins a season's backup list.",
-            "The new backup. Replies go to the organizers.",
-            site => BackupEmails.SignedUp("Grace Hopper", 2026, 3, site)),
-        new(
-            "backup-ask-dropped",
-            "Backup ask: an author dropped out",
-            "As soon as an author drops out (or an organizer releases a spot), to the first backup in sign-up order. Each backup gets 4 hours before the next is asked too.",
-            "One backup at a time.",
-            site => BackupEmails.Ask("Grace Hopper", SampleSpot, BackupReason.DroppedOut, "1:30 PM Eastern on November 20", SampleOffer(site), site)),
-        new(
-            "backup-ask-missing",
-            "Backup ask: no post link yet",
-            "At 6 PM Eastern the evening before a spot's day if it still has no post link, to the first backup in sign-up order; then the next every 4 hours.",
-            "One backup at a time.",
-            site => BackupEmails.Ask("Grace Hopper", SampleSpot, BackupReason.LinkMissing, "10:00 PM Eastern on December 11", SampleOffer(site), site)),
-        new(
-            "backup-ask-blurb",
-            "Backup ask: the blurb is missing",
-            "On a post's day, as soon as it's found without the C# Advent blurb (or an organizer asks for a backup), to the first backup in sign-up order; then the next every hour until the deadline (10 AM or 2 PM Eastern).",
-            "One backup at a time.",
-            site => BackupEmails.Ask("Grace Hopper", SampleSpot, BackupReason.BlurbMissing, "1:15 AM Eastern on December 12", SampleOffer(site), site, "10:00 AM Eastern on December 12")),
-        new(
-            "backup-used",
-            "Backup's post is on the calendar",
-            "When a backup's post replaces a spot's: straight away for a dropped spot, or at the reveal for a missing link.",
-            "The backup.",
-            site => BackupEmails.YoureOn("Grace Hopper", SampleSpot, "Collection expressions everywhere", site)),
-        new(
-            "backup-not-needed",
-            "Backup not needed after all",
-            "When the original author's link arrives after a backup accepted.",
-            "The backup who accepted.",
-            site => BackupEmails.NotNeeded("Grace Hopper", SampleSpot, site)),
-        new(
-            "backup-spot-filled",
-            "A backup filled a spot",
-            "When a backup's post goes on the calendar.",
-            "The organizers.",
-            site => BackupEmails.SpotFilled("Grace Hopper", SampleSpot, BackupReason.LinkMissing, site)),
-        new(
-            "backup-none-left",
-            "No backups left",
-            "When every backup has been asked about a spot and nobody took it. Once per spot.",
-            "The organizers.",
-            site => BackupEmails.NoBackups(SampleSpot, site)),
-        new(
-            "backup-replaced",
-            "Spot went to a backup",
-            "When a backup's post replaces an author whose link didn't arrive before the reveal.",
-            "The original author.",
-            site => BackupEmails.Replaced("Ada Lovelace", SampleSpot, site)),
-        new(
-            "backup-replaced-blurb",
-            "Spot went to a backup: no blurb",
-            "When a backup's post replaces one that still didn't open with the C# Advent blurb at its deadline.",
-            "The original author.",
-            site => BackupEmails.Replaced("Ada Lovelace", SampleSpot, site, BackupReason.BlurbMissing)),
-        new(
             "blurb-missing",
             "Please add the C# Advent blurb",
             "From a post's reveal (it's checked from the day before), once each time it's found without the blurb: no link to csadvent.christmas near the top of a page that's clearly the post, Claude says it's missing, or an organizer marks it missing.",
@@ -244,29 +181,17 @@ public static class EmailCatalog
             "The organizers.",
             site => BlurbEmails.NeedsDecision(SampleBlurbPost, CSAdvent.Web.Data.BlurbStatus.CouldNotCheck, "The post's page answered 404 Not Found.", site)),
         new(
-            "blurb-backup-standing-by",
-            "A backup is standing by for a post without the blurb",
-            "From a post's reveal, once a backup accepts a spot whose post the check found without the blurb (not when an organizer marked it missing or asked for a backup). Once per spot; the backup takes the spot no sooner than an hour later.",
-            "The organizers.",
-            site => BlurbEmails.BackupStandingBy(SampleBlurbPost, new BlurbBackup("Grace Hopper", "Collection expressions everywhere", "https://example.com/collections"), "There's no link to csadvent.christmas near the top of the post.", "10:00 AM Eastern on December 6", site)),
-        new(
             "blurb-deadline",
-            "No blurb and no backup",
-            "At a post's deadline (10 AM or 2 PM Eastern on its day), if it still has no blurb and no backup has taken the spot. Once per post.",
+            "Still no blurb at the deadline",
+            "At a post's deadline (10 AM or 2 PM Eastern on its day), if it still has no blurb. It isn't announced until an organizer decides. Once per post.",
             "The organizers.",
             site => BlurbEmails.DeadlinePassed(SampleBlurbPost, site)),
         new(
             "post-link-reminder",
             "Post link reminder",
-            "At 9 AM Eastern 7, 5 and 3 days before an author's day, if their spot has no post link yet.",
+            "At 9 AM Eastern 7, 5, 3, 2 and 1 days before an author's day, if their spot has no post link yet.",
             "The author. Replies go to the organizers.",
             site => ReminderEmails.PostLinkMissing(new PostLinkReminder("Ada Lovelace", 2026, 10, 1, 2, DaysBefore: 5), site)),
-        new(
-            "post-link-reminder-final",
-            "Post link reminder, with the backup warning",
-            "At 9 AM Eastern 2 days and 1 day before an author's day, if their spot still has no post link.",
-            "The author. Replies go to the organizers.",
-            site => ReminderEmails.PostLinkMissing(new PostLinkReminder("Ada Lovelace", 2026, 10, 1, 2, DaysBefore: 1), site)),
         new(
             "post-link-day-of",
             "Post link reminder, on the day",
@@ -276,7 +201,7 @@ public static class EmailCatalog
         new(
             "morning-digest",
             "The organizers' morning digest",
-            "At 8 AM Eastern (Reminders:DigestAt) each day from December 1 to 25, and each day of the test season's rehearsal (for it alone), once a day per season: today's and tomorrow's spots, with tomorrow's posts unnamed until their reveal; backups asked or standing by; posts and emails that failed; and what's waiting. The same as the Today panel on /manage.",
+            "At 8 AM Eastern (Reminders:DigestAt) each day from December 1 to 25, and each day of the test season's rehearsal (for it alone), once a day per season: today's and tomorrow's spots, with tomorrow's posts unnamed until their reveal; posts and emails that failed; and what's waiting. The same as the Today panel on /manage.",
             "The organizers (Site:ContactEmail).",
             SampleDigest),
         new(
@@ -337,9 +262,9 @@ public static class EmailCatalog
                 new CSAdvent.Web.Data.Announcement
                 {
                     Subject = "The C# Advent 2026 calendar is full",
-                    Message = "Every spot in C# Advent 2026 is taken. Thank you!\n\nYou can still join the backup list, and fill in if an author drops out.",
-                    ButtonLabel = "Join the backup list",
-                    ButtonUrl = $"{site.BaseUrl.TrimEnd('/')}/backups/2026",
+                    Message = "Every spot in C# Advent 2026 is taken. Thank you!\n\nSpots sometimes open up again when an author drops out, so keep an eye on the calendar.",
+                    ButtonLabel = "See the calendar",
+                    ButtonUrl = $"{site.BaseUrl.TrimEnd('/')}/",
                     CreatedBy = "CalvinAllen",
                 },
                 $"{site.BaseUrl.TrimEnd('/')}/emails/announcements/stop?token=sample",
@@ -395,8 +320,6 @@ public static class EmailCatalog
                 $"{site.BaseUrl.TrimEnd('/')}/emails/announcements/daily-posts/stop?token=sample")),
     ];
 
-    private static string SampleOffer(SiteOptions site) => $"{site.BaseUrl.TrimEnd('/')}/backups/offers/7";
-
     /// <summary>December 6 at 8 AM Eastern: one post ready and one without a link today, tomorrow's posts coming along.</summary>
     private static EmailContent SampleDigest(SiteOptions site)
     {
@@ -414,7 +337,7 @@ public static class EmailCatalog
                 [
                     Spot(
                         new EntryListItem(41, 6, 1, "Ada Lovelace", "ada@example.com", false, "Span<T> all the way down", "https://example.com/span", EntryStatus.Ready),
-                        new BlurbState(CSAdvent.Web.Data.BlurbStatus.Passed, null, checkedAt, checkedAt, null, false),
+                        new BlurbState(CSAdvent.Web.Data.BlurbStatus.Passed, null, checkedAt, checkedAt, null),
                         false,
                         10,
                         new TodayPosting(SocialPlatform.Bluesky, true, TodayPostingStatus.Scheduled),
@@ -426,7 +349,7 @@ public static class EmailCatalog
                 [
                     Spot(
                         new EntryListItem(43, 7, 1, "Linus Torvalds", "linus@example.com", false, "Not named before its reveal", "https://example.com/hidden", EntryStatus.Ready),
-                        new BlurbState(CSAdvent.Web.Data.BlurbStatus.Waiting, null, checkedAt, null, null, false),
+                        new BlurbState(CSAdvent.Web.Data.BlurbStatus.Waiting, null, checkedAt, null, null),
                         false,
                         10,
                         new TodayPosting(SocialPlatform.Bluesky, true, TodayPostingStatus.Scheduled),
@@ -436,9 +359,6 @@ public static class EmailCatalog
                 ]),
             ],
             [
-                new ActiveBackupOffer(44, 3, 7, 2, "Barbara Liskov", false, now.AddHours(-1), now.AddHours(3)),
-            ],
-            [
                 new TodayFailedPost(39, 5, 2, "Records, revisited", SocialPlatform.Facebook, false, "401 Unauthorized: Error validating access token."),
             ]);
 
@@ -446,7 +366,6 @@ public static class EmailCatalog
             now,
             new DateOnly(2026, 12, 6),
             eastern,
-            "Eastern",
             [season],
             [new CSAdvent.Web.Email.Queue.FailedEmail(7, "daily-share", "ada@example.com", "Day 5 of C# Advent", 6, "The email service answered 503", now.AddHours(-2))],
             new TodayQueues(Requests: 0, PostClaims: 1, LinkChanges: 0, EmailsWaiting: 12, FailedEmails: 1));

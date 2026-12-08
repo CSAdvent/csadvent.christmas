@@ -92,25 +92,6 @@ public sealed class BlurbComponentsTests : BunitContext
         }
     }
 
-    [Fact]
-    public void TheOrganizersSeeTheBackupStandingByAndHowToKeepTheAuthor()
-    {
-        var details = new BlurbDetails(
-            42,
-            Applies: true,
-            Enabled: true,
-            HasPost: true,
-            State(BlurbStatus.Missing, "There's no link to csadvent.christmas near the top of the post."),
-            new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero),
-            new BlurbBackup("Bo Backup", "Collection expressions everywhere", "https://example.com/collections"));
-
-        var panel = Render<BlurbPanel>(p => p.Add(c => c.Details, details).Add(c => c.ReturnUrl, "manage/entries/42"));
-
-        Assert.Equal("blurb", panel.Find("section").Id);
-        Assert.Contains("Bo Backup is standing by", panel.Markup);
-        Assert.Contains("To keep the author:", panel.Find("section").TextContent);
-    }
-
     private IRenderedComponent<PostBlurbCheck> RenderCheck(BlurbState? state, bool revealed = false) =>
         Render<PostBlurbCheck>(p => p
             .Add(c => c.SlotId, 42)
@@ -120,7 +101,7 @@ public sealed class BlurbComponentsTests : BunitContext
             .Add(c => c.ReturnUrl, "my-spots"));
 
     private static BlurbState State(BlurbStatus status, string detail) =>
-        new(status, detail, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null, false);
+        new(status, detail, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, null);
 
     private static string Text(IRenderedComponent<PostBlurbCheck> box) => box.Find("#blurb-42").TextContent;
 
@@ -138,7 +119,6 @@ public sealed class BlurbComponentsTests : BunitContext
                 DateTimeOffset.UtcNow,
                 DateTimeOffset.UtcNow,
                 null,
-                false,
                 Quote: "This post is part of the 2026 C# Advent calendar",
                 Reason: "It opens with the blurb."),
             new DateTimeOffset(2026, 12, 6, 15, 0, 0, TimeSpan.Zero));
@@ -150,7 +130,7 @@ public sealed class BlurbComponentsTests : BunitContext
         Assert.Contains("This post is part of the 2026 C# Advent calendar", panel.Find("blockquote").TextContent);
         Assert.Contains("It opens with the blurb.", panel.Markup);
         Assert.Equal(
-            ["manage/blurbs/check", "manage/blurbs/decide", "manage/blurbs/decide", "manage/blurbs/decide", "manage/blurbs/backup"],
+            ["manage/blurbs/check", "manage/blurbs/decide", "manage/blurbs/decide", "manage/blurbs/decide"],
             panel.FindAll("form").Select(f => f.GetAttribute("action")));
         Assert.Equal(
             ["Passed", "Missing", "AnnounceAnyway"],

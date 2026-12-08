@@ -82,7 +82,7 @@ public sealed class PastAuthorInvitationTests
         Assert.Equal("Come back for C# Advent 2026, Ada Lovelace!", email.Heading);
         Assert.Contains(history, text);
         Assert.Equal("https://csadvent.christmas/?via=email", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
-        Assert.Contains("https://csadvent.christmas/backups/2026", text);
+        Assert.DoesNotContain("backup", text);
         Assert.False(email.Transactional);
         Assert.Null(email.UnsubscribeUrl);
     }

@@ -31,13 +31,6 @@
             @("Every spot is taken. Thank you!")
         }
     </p>
-    @if (Calendar.AreClaimsOpen && !Calendar.IsComplete)
-    {
-        <p class="mt-3 text-slate-600">
-            Can't commit to a day? <a href="backups/@Calendar.Year" class="font-medium text-advent-700 underline">Join the backup list</a>
-            and fill in if an author drops out.
-        </p>
-    }
     @if (Calendar.Days.FirstOrDefault(day => day.IsToday) is { } today)
     {
         @* Today's card is far down a phone's single column by mid-December (#176). The page's own address, because links

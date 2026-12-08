@@ -115,7 +115,9 @@ public sealed class MySpotsTests(AppHostFixture fixture)
             Assert.NotNull(slot.DroppedOutAt);
         }
 
-        await fixture.WaitForEmailAsync("hello@csadvent.christmas", "Dee Dropout dropped out of C# Advent, December 9", containing: "December 9, 2108 (post 2)");
+        var email = await fixture.WaitForEmailAsync("hello@csadvent.christmas", "Dee Dropout dropped out of C# Advent, December 9", containing: "December 9, 2108 (post 2)");
+        Assert.Contains("Anyone can request it from the calendar", email.Text);
+        Assert.Contains("Your spot is open again for someone else to take.", await browser.GetStringAsync(TestBrowser.PathOf(dropped.Headers.Location!), CancellationToken));
     }
 
     private async Task<int> GiveSpotAsync(long githubUserId, int day, int part, string author, string? contactEmail = null)

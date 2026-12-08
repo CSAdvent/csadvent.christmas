@@ -1,5 +1,4 @@
 using CSAdvent.Web.Announcements;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Data;
@@ -58,7 +57,7 @@ public sealed class PeriodicWorkerTests
         var logger = new ListLogger();
         using var worker = new TestWorker(Services(), Runs(clock).Runs, clock, logger,
         [
-            new(First, (_, _, _) => throw new InvalidOperationException("Outer.", new PostgresException("relation \"backup_rounds\" does not exist", "ERROR", "ERROR", PostgresErrorCodes.UndefinedTable))),
+            new(First, (_, _, _) => throw new InvalidOperationException("Outer.", new PostgresException("relation \"blurb_checks\" does not exist", "ERROR", "ERROR", PostgresErrorCodes.UndefinedTable))),
             new(Second, (_, _, _) => throw new TimeoutException()),
         ]);
 
@@ -95,14 +94,13 @@ public sealed class PeriodicWorkerTests
     }
 
     [Fact]
-    public async Task WhenTheBlurbCheckThrowsTheRemindersAndBackupsStillRun()
+    public async Task WhenTheBlurbCheckThrowsTheRemindersAndTheDigestStillRun()
     {
         // The steps' services fail as they're made, after saying they were asked for: enough to see each step runs.
         var asked = new List<string>();
         var services = new ServiceCollection()
             .AddScoped<BlurbCheckService>(_ => { asked.Add("blurb check"); throw new InvalidOperationException("A page the reader chokes on."); })
             .AddScoped<ReminderService>(_ => { asked.Add("reminders"); throw new InvalidOperationException("Stand-in."); })
-            .AddScoped<BackupService>(_ => { asked.Add("backups"); throw new InvalidOperationException("Stand-in."); })
             .AddScoped<MorningDigest>(_ => { asked.Add("digest"); throw new InvalidOperationException("Stand-in."); })
             .BuildServiceProvider();
         var clock = new FakeTimeProvider(Now);
@@ -111,8 +109,8 @@ public sealed class PeriodicWorkerTests
 
         await worker.RunOnceAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["blurb check", "reminders", "backups", "digest"], asked);
-        Assert.Equal(["blurb-check", "reminders", "backups", "morning-digest"], store.Saved.Select(s => s.Step));
+        Assert.Equal(["blurb check", "reminders", "digest"], asked);
+        Assert.Equal(["blurb-check", "reminders", "morning-digest"], store.Saved.Select(s => s.Step));
     }
 
     [Fact]
@@ -227,7 +225,6 @@ public sealed class PeriodicWorkerTests
         Assert.Equal(JobSteps.All.Count, JobSteps.All.Select(s => s.Key).Distinct().Count());
         Assert.Contains(ReminderWorker.BlurbCheck, JobSteps.All);
         Assert.Contains(ReminderWorker.Reminders, JobSteps.All);
-        Assert.Contains(ReminderWorker.Backups, JobSteps.All);
         Assert.Contains(ReminderWorker.Digest, JobSteps.All);
         Assert.All(JobSteps.All, s => Assert.InRange(s.Key.Length, 1, 50));
     }

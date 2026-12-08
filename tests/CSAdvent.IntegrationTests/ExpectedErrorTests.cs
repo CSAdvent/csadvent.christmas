@@ -61,27 +61,6 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task NoBackupsLeftIsntInsertedAgain()
-    {
-        const int year = 2401;
-        await RefuseDuplicatesAsync();
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true, season =>
-            season.Slots.Single(s => s.Day == 9 && s.Part == 1).DroppedOutAt = DateTimeOffset.UtcNow.AddDays(-1));
-
-        // Nobody's on the backup list, so the organizers hear once, and every later run until the day's over skips it.
-        Assert.Equal(new BackupRun(0, 0, 0, 1), await RunBackupsAsync(year, "2401-12-08T12:00:00Z"));
-        Assert.Equal(new BackupRun(0, 0, 0, 0), await RunBackupsAsync(year, "2401-12-08T12:15:00Z"));
-        Assert.Equal(new BackupRun(0, 0, 0, 0), await RunBackupsAsync(year, "2401-12-09T09:00:00Z"));
-
-        // The email goes to the organizers' inbox, which every test shares, so it's counted in the queue instead. It's
-        // recorded on the spot's round of asks (#153), which an update claims, so nothing is inserted for an index to refuse.
-        await using var db = await fixture.CreateDbContextAsync();
-        Assert.Equal(1, await db.EmailOutbox.CountAsync(e => e.Kind == "backup-none-left" && e.Text.Contains("December 9, 2401"), CancellationToken));
-        var round = await db.BackupRounds.SingleAsync(r => r.Slot.SeasonYear == year, CancellationToken);
-        Assert.NotNull(round.NobodyLeftAt);
-    }
-
-    [Fact]
     public async Task TheSignUpsEmailIsntInsertedAgain()
     {
         const int year = 2402;
@@ -97,22 +76,6 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
 
         await using var db = await fixture.CreateDbContextAsync();
         Assert.Equal(1, await db.Announcements.CountAsync(a => a.Kind == AnnouncementKind.SignUpsOpen && a.SeasonYear == year, CancellationToken));
-    }
-
-    [Fact]
-    public async Task RejoiningTheBackupListDoesntRecordItsEmailAgain()
-    {
-        const int year = 2403;
-        await RefuseDuplicatesAsync();
-        await TestSeasons.EnsureAsync(fixture, year, claimsOpen: true);
-        using var backup = await fixture.SignInAsync("eet-rejoin", 240301, "Re Joiner");
-
-        await JoinBackupsAsync(backup, year);
-        await backup.PostFormAsync($"/backups/{year}", "leave", new() { ["Leave.Confirm"] = "true" });
-        var rejoined = await JoinBackupsAsync(backup, year);
-
-        Assert.Equal($"/backups/{year}?done=rejoined", TestBrowser.PathOf(rejoined.Headers.Location!));
-        Assert.Equal(1, await fixture.CountEmailsAsync("eet-rejoin@example.com", $"You're on the C# Advent {year} backup list"));
     }
 
     [Fact]
@@ -176,26 +139,11 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
         return (await response.Content.ReadFromJsonAsync<ReminderRun>(CancellationToken))!;
     }
 
-    private async Task<BackupRun> RunBackupsAsync(int year, string at)
-    {
-        using var client = fixture.CreateWebClient();
-        var response = await client.PostAsync($"/dev/backups/run?year={year}&at={Uri.EscapeDataString(at)}", null, CancellationToken);
-        Assert.True(response.IsSuccessStatusCode, $"The backup run at {at} failed: {await response.Content.ReadAsStringAsync(CancellationToken)}");
-        return (await response.Content.ReadFromJsonAsync<BackupRun>(CancellationToken))!;
-    }
-
     private async Task RunAnnouncementsAsync(int year, DateTimeOffset at)
     {
         using var client = fixture.CreateWebClient();
         var response = await client.PostAsync($"/dev/announcements/run?at={Uri.EscapeDataString(at.ToString("O", CultureInfo.InvariantCulture))}&year={year}", null, CancellationToken);
         Assert.True(response.IsSuccessStatusCode, $"The announcement run failed: {await response.Content.ReadAsStringAsync(CancellationToken)}");
-    }
-
-    private static async Task<HttpResponseMessage> JoinBackupsAsync(HttpClient browser, int year)
-    {
-        var response = await browser.PostFormAsync($"/backups/{year}", "backup", new() { ["Form.Name"] = "Re Joiner", ["Form.AgreeToTerms"] = "true" });
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        return response;
     }
 
     /// <summary>Runs the retention worker's steps once, as it does when it starts, and returns what it logged, a step at a time.</summary>
@@ -220,7 +168,7 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
     }
 
     /// <summary>
-    /// Makes inserting a sent reminder, a "sign-ups are open" announcement or a backup sign-up email that's already recorded
+    /// Makes inserting a sent reminder or a "sign-ups are open" announcement that's already recorded
     /// fail with an error the code doesn't handle, for seasons 2400-2419 only, instead of the unique violation it does. The
     /// triggers are created once, in the throwaway test database only.
     /// </summary>
@@ -258,17 +206,6 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
                 END $$;
                 DROP TRIGGER IF EXISTS test_refuse_duplicate_announcement ON announcements;
                 CREATE TRIGGER test_refuse_duplicate_announcement BEFORE INSERT ON announcements FOR EACH ROW EXECUTE FUNCTION test_refuse_duplicate_announcement();
-
-                CREATE OR REPLACE FUNCTION test_refuse_duplicate_backup_signup_email() RETURNS trigger LANGUAGE plpgsql AS $$
-                BEGIN
-                    IF NEW.season_year BETWEEN 2400 AND 2419
-                       AND EXISTS (SELECT 1 FROM backup_signup_emails e WHERE e.season_year = NEW.season_year AND e.contributor_id = NEW.contributor_id) THEN
-                        RAISE EXCEPTION 'The backup sign-up email for contributor % in % was inserted again', NEW.contributor_id, NEW.season_year;
-                    END IF;
-                    RETURN NEW;
-                END $$;
-                DROP TRIGGER IF EXISTS test_refuse_duplicate_backup_signup_email ON backup_signup_emails;
-                CREATE TRIGGER test_refuse_duplicate_backup_signup_email BEFORE INSERT ON backup_signup_emails FOR EACH ROW EXECUTE FUNCTION test_refuse_duplicate_backup_signup_email();
                 """,
                 CancellationToken);
             _triggersExist = true;
@@ -309,6 +246,4 @@ public sealed class ExpectedErrorTests(AppHostFixture fixture)
     }
 
     private sealed record ReminderRun(int PostLinkReminders, int DailyShares, int DayOfReminders);
-
-    private sealed record BackupRun(int Asked, int Used, int Withdrawn, int Exhausted);
 }

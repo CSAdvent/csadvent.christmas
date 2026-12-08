@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 namespace CSAdvent.IntegrationTests;
 
 /// <summary>
-/// Optional emails can unsubscribe someone from all of them, while emails about what they signed up for (their spots, the
-/// backup list) still come and have no unsubscribe link. Season 2129: Ada has a ready post on December 3 and no link yet for
+/// Optional emails can unsubscribe someone from all of them, while emails about what they signed up for (their spots) still
+/// come and have no unsubscribe link. Season 2129: Ada has a ready post on December 3 and no link yet for
 /// December 5; Ben's post is ready on December 6.
 /// </summary>
 public sealed partial class EmailOptOutTests(AppHostFixture fixture)
@@ -44,17 +44,12 @@ public sealed partial class EmailOptOutTests(AppHostFixture fixture)
         Assert.False(await IsOptedOutAsync());
         await reader.PostAsync($"/emails/stop?token={token}", null, CancellationToken);
 
-        // Emails about what they signed up for still come, without an unsubscribe link.
-        var joined = await ada.PostFormAsync($"/backups/{Year}", "backup", new() { ["Form.Name"] = "Ada Optout", ["Form.AgreeToTerms"] = "true" });
-        Assert.Equal($"/backups/{Year}?done=joined", TestBrowser.PathOf(joined.Headers.Location!));
-        var backup = await fixture.WaitForEmailAsync(Address, "You're on the C# Advent 2129 backup list");
-        Assert.DoesNotContain("Unsubscribe", backup.Text);
-        Assert.False((await fixture.GetHeadersAsync(backup)).ContainsKey("List-Unsubscribe"));
-
-        // December 3, after the daily email's 2 PM cutoff: a reminder about her December 5 spot goes out; the daily email doesn't.
+        // Emails about what they signed up for still come, without an unsubscribe link. December 3, after the daily email's
+        // 2 PM cutoff: a reminder about her December 5 spot goes out; the daily email doesn't.
         await RunRemindersAsync("2129-12-03T19:30:00Z");
         var reminder = await fixture.WaitForEmailAsync(Address, "Your C# Advent post is due in 2 days (December 5)");
         Assert.DoesNotContain("Unsubscribe", reminder.Text);
+        Assert.False((await fixture.GetHeadersAsync(reminder)).ContainsKey("List-Unsubscribe"));
         Assert.Equal(0, await fixture.CountEmailsAsync(Address, "Day 3 of C# Advent"));
 
         // Her profile says so, and turns the optional emails back on: December 6's daily email arrives.

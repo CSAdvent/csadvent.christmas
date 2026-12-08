@@ -107,13 +107,12 @@ public sealed class RetrospectiveService(AdventDbContext db, AdventSchedule sche
             .Select(h => new RecordedHit(h.SlotId, h.Kind, h.Via, h.At))
             .ToListAsync(cancellationToken);
 
-        // Requests and backup posters are contact details, deleted on February 1 after the season (ContactRetention).
+        // Requests are contact details, deleted on February 1 after the season (ContactRetention).
         var requests = await db.ClaimRequests.CountAsync(r => r.Slot.SeasonYear == year, cancellationToken);
         var firstDayEnds = season.ClaimsOpenAt?.AddDays(1);
         var requestsFirstDay = firstDayEnds is { } ends
             ? await db.ClaimRequests.CountAsync(r => r.Slot.SeasonYear == year && r.SubmittedAt < ends, cancellationToken)
             : 0;
-        var backups = await db.Substitutes.CountAsync(s => s.SeasonYear == year && s.AssignedSlotId != null, cancellationToken);
 
         var social = await db.SocialPosts
             .Where(p => p.Slot.SeasonYear == year && p.Status == SocialPostStatus.Posted)
@@ -131,7 +130,6 @@ public sealed class RetrospectiveService(AdventDbContext db, AdventSchedule sche
             moment => DateOnly.FromDateTime(schedule.ToLocalTime(moment).DateTime),
             requests,
             requestsFirstDay,
-            backups,
             [.. social.OrderBy(p => p.Platform).Select(p => new PlatformPosts(p.Platform, p.Posts))]));
     }
 

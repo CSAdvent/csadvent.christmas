@@ -36,7 +36,7 @@ public static class ContentCatalog
             4. **Publish on your day.** Your content has to be related to C# in some way; otherwise, it's up to you.
             5. **Share it** with the hashtags #csharp and #csadvent.
 
-            Can't make it? Drop out from your My spots page, and a backup poster takes your day. The full rules are in the
+            Can't make it? Drop out from your My spots page, so someone else can take your day. The full rules are in the
             [terms](terms).
             """),
         new(OtherAdvents, "Other Advents introduction", "The Other Advents page, above the list", """

@@ -41,9 +41,9 @@ public sealed class AnnouncementEmailTests
         var announcement = new Announcement
         {
             Subject = "The calendar is full",
-            Message = "Every spot is taken.\nThank you!\n\n\nJoin the backup list.",
-            ButtonLabel = "Join the backup list",
-            ButtonUrl = "https://csadvent.christmas/backups/2026",
+            Message = "Every spot is taken.\nThank you!\n\n\nKeep an eye on the calendar.",
+            ButtonLabel = "See the calendar",
+            ButtonUrl = "https://csadvent.christmas/",
             CreatedBy = "CalvinAllen",
         };
 
@@ -51,8 +51,8 @@ public sealed class AnnouncementEmailTests
 
         Assert.Equal(("The calendar is full", "The calendar is full"), (email.Subject, email.Heading));
         Assert.Equal("https://csadvent.christmas/emails/announcements/stop?token=abc", email.UnsubscribeUrl);
-        Assert.Equal("https://csadvent.christmas/backups/2026", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
-        Assert.Equal(["Every spot is taken. Thank you!", "Join the backup list."], AnnouncementService.Paragraphs(announcement.Message));
+        Assert.Equal("https://csadvent.christmas/", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
+        Assert.Equal(["Every spot is taken. Thank you!", "Keep an eye on the calendar."], AnnouncementService.Paragraphs(announcement.Message));
         Assert.Equal("Every spot is taken. Thank you!", email.Preview);
     }
 

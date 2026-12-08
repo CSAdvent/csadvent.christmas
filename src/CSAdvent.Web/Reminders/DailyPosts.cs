@@ -49,7 +49,7 @@ public sealed class DailyPosts(
         }
 
         // A post is ready once it has its title and link, unless it was found without the C# Advent blurb (#128): its author
-        // may add it, or a backup take the spot, before the cutoff. An open spot isn't ready either, in case it's filled.
+        // may add it before the cutoff. An open spot isn't ready either, in case it's filled.
         var slotsPerDay = await db.Seasons.Where(s => s.Year == year).Select(s => s.SlotsPerDay).SingleAsync(cancellationToken);
         var ready = await db.Slots
             .AsNoTracking()

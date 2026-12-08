@@ -29,7 +29,7 @@ public static class BlurbRules
 
     /// <summary>
     /// The deadline for a post's blurb: when it's announced on its day (<see cref="SocialPostingOptions.PostAt"/>), 10 AM
-    /// Eastern for post 1 and 2 PM for post 2. A backup standing by takes the spot then.
+    /// Eastern for post 1 and 2 PM for post 2. A post still without the blurb then isn't announced until an organizer decides.
     /// </summary>
     public static DateTimeOffset Deadline(AdventSchedule schedule, SocialPostingOptions posting, int year, int day, int part) =>
         schedule.FromLocalTime(schedule.GetDate(year, day).ToDateTime(posting.TimeFor(part)));

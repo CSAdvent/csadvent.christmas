@@ -1,5 +1,4 @@
 using System.Globalization;
-using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Calendar;
 using CSAdvent.Web.Claims;
@@ -63,13 +62,11 @@ public sealed record TodayDay(int Day, bool IsToday, bool IsRevealed, IReadOnlyL
 public sealed record TodayFailedPost(int SlotId, int Day, int Part, string Title, SocialPlatform Platform, bool Unconfirmed, string? Error);
 
 /// <summary>A season with an Advent day today or tomorrow.</summary>
-/// <param name="Backups">Backups asked about its spots who still have time to answer, and backups standing by.</param>
 /// <param name="FailedPosts">Yesterday's and today's announcements that failed or may not have gone out, until they're sorted out.</param>
 public sealed record TodaySeason(
     int Year,
     int SlotsPerDay,
     IReadOnlyList<TodayDay> Days,
-    IReadOnlyList<ActiveBackupOffer> Backups,
     IReadOnlyList<TodayFailedPost> FailedPosts)
 {
     /// <summary>The test season: its days follow the rehearsal, and nothing is ever posted automatically.</summary>
@@ -90,25 +87,19 @@ public sealed record TodayQueues(int Requests, int PostClaims, int LinkChanges, 
 /// <summary>An organizer's day in December (#171): the Today panel on <c>/manage</c>, and the morning digest.</summary>
 /// <param name="Date">Today, in the reveal time zone.</param>
 /// <param name="TimeZone">The reveal time zone, which every time is shown in.</param>
-/// <param name="TimeZoneName">What the reveal time zone is called (<see cref="AdventSchedule.TimeZoneName"/>, such as "Eastern").</param>
 /// <param name="Seasons">The seasons with an Advent day today or tomorrow.</param>
 /// <param name="FailedEmails">The emails the queue gave up on, newest first.</param>
 public sealed record TodayReport(
     DateTimeOffset At,
     DateOnly Date,
     TimeZoneInfo TimeZone,
-    string TimeZoneName,
     IReadOnlyList<TodaySeason> Seasons,
     IReadOnlyList<FailedEmail> FailedEmails,
-    TodayQueues Queues)
-{
-    /// <summary>"10:00 PM Eastern on December 6", as <see cref="AdventSchedule.Describe(DateTimeOffset)"/> and the other emails give a time.</summary>
-    public string Describe(DateTimeOffset moment) => AdventSchedule.Describe(moment, TimeZone, TimeZoneName);
-}
+    TodayQueues Queues);
 
 /// <summary>
 /// Puts an organizer's day together (#171) from the services the organizer pages already use: the entries list, the social
-/// page's announcements, the blurb checks, the backup offers, the email queue and the navigation's counts. Days follow the
+/// page's announcements, the blurb checks, the email queue and the navigation's counts. Days follow the
 /// season's own calendar (<see cref="AdventSchedule"/>), so the test season's rehearsal has a today and a tomorrow too.
 /// Everything here is for organizers: the morning digest leaves out what isn't public before a post's reveal.
 /// </summary>
@@ -119,7 +110,6 @@ public sealed class TodayService(
     SocialService social,
     SocialPlatformModes modes,
     BlurbQueries blurbs,
-    BackupListService backups,
     EmailOutbox outbox,
     OrganizerAttention attention,
     IOptions<SocialPostingOptions> posting)
@@ -151,7 +141,6 @@ public sealed class TodayService(
             now,
             today,
             schedule.TimeZone,
-            schedule.TimeZoneName,
             seasons,
             queue.Failed,
             new TodayQueues(counts.Requests, counts.PostClaims, counts.LinkChanges, queue.Waiting.Sum(w => w.Count), queue.Failed.Count));
@@ -233,11 +222,7 @@ public sealed class TodayService(
             failed.InsertRange(0, FailedPosts(await social.GetDayAsync(year, yesterday, cancellationToken)));
         }
 
-        var asked = (await backups.ListActiveOffersAsync(year, now, cancellationToken))
-            .Where(o => now < schedule.GetDayEndTime(year, o.Day))
-            .ToList();
-
-        return new TodaySeason(year, slotsPerDay, days, asked, failed);
+        return new TodaySeason(year, slotsPerDay, days, failed);
     }
 
     private static IEnumerable<TodayFailedPost> FailedPosts(AnnouncementDay day) =>

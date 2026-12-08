@@ -39,7 +39,8 @@ public sealed class ClaimEmailsTests
         Assert.Contains("every post opens with the C# Advent blurb", text);
         Assert.Contains(SuggestedBlurb.For(2026, slotsPerDay).Text, text);
         Assert.EndsWith(rest, SuggestedBlurb.For(2026, slotsPerDay).Text);
-        Assert.Contains("may go to a backup poster", text);
+        Assert.Contains("We check every post, and only announce one that has it.", text);
+        Assert.DoesNotContain("backup", text);
         var link = Assert.Single(email.Body.OfType<ParagraphBlock>().SelectMany(p => p.Spans).OfType<LinkSpan>(), l => l.Text == "2026 C# Advent calendar");
         Assert.Equal(BlurbRules.SiteUrl, link.Url);
     }
@@ -74,7 +75,9 @@ public sealed class ClaimEmailsTests
         Assert.Equal("You're on the C# Advent calendar: December 3", email.Subject);
         Assert.Contains("December 3, 2026 (post 2) is yours.", text);
         Assert.Contains("Open your post by saying it's part of the 2026 C# Advent calendar, with a link to csadvent.christmas (https://csadvent.christmas)", text);
-        Assert.Contains("one without it when it's announced goes to a backup poster", text);
+        Assert.Contains("We check every post, and only announce one that has it.", text);
+        Assert.Contains("so someone else can take your day", text);
+        Assert.DoesNotContain("backup", text);
         Assert.Contains("Keep it to yourself until December 3", text);
         Assert.Contains("sign in and add them on your My spots (https://csadvent.christmas/my-spots) page", text);
         Assert.Equal("https://csadvent.christmas/my-spots", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
@@ -116,12 +119,16 @@ public sealed class ClaimEmailsTests
     }
 
     [Fact]
-    public void ADeclinedRequestOnAFullCalendarPointsToTheBackupList()
+    public void ADeclinedRequestOnAFullCalendarPointsToTheCalendar()
     {
         var email = ClaimEmails.Declined(Claim(), ClaimDeclineReason.SeasonFull, Site);
+        var text = Text(email);
 
-        Assert.Contains("every spot on the calendar is taken now", Text(email));
-        Assert.Equal("https://csadvent.christmas/backups/2026", Assert.Single(email.Body.OfType<ButtonBlock>()).Url);
+        Assert.Contains("every spot on the calendar is taken now", text);
+        Assert.Contains("Spots sometimes open up again when an author drops out", text);
+        Assert.DoesNotContain("backup", text);
+        var button = Assert.Single(email.Body.OfType<ButtonBlock>());
+        Assert.Equal(("See the calendar", "https://csadvent.christmas"), (button.Label, button.Url));
     }
 
     [Fact]
@@ -147,7 +154,7 @@ public sealed class ClaimEmailsTests
         Assert.Contains("thanking you for filling in a missing post", text);
         Assert.Contains("We check every post, and only announce one that has it.", text);
 
-        // Nothing about waiting for the day, backups or dropping out, which don't apply once the day is over.
+        // Nothing about waiting for the day or dropping out, which don't apply once the day is over.
         Assert.DoesNotContain("Keep it to yourself until", text);
         Assert.DoesNotContain("backup", text);
         Assert.DoesNotContain("Drop out", text);

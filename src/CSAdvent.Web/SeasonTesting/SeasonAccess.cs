@@ -5,9 +5,9 @@ namespace CSAdvent.Web.SeasonTesting;
 
 /// <summary>
 /// Who sees the hidden test season (<see cref="Season.TestYear"/>): its testers and the organizers. To everyone else it
-/// doesn't exist: its calendar, spots, entries, cards and backup list are 404s. Testers see the real site as usual, and switch
+/// doesn't exist: its calendar, spots, entries and cards are 404s. Testers see the real site as usual, and switch
 /// to test mode (<see cref="TestModeCookie"/>) to get the test calendar on the home page. It answers for the current
-/// request, and without one nobody is a tester. Background work (reminders, backups, social posts) never asks it: it reads
+/// request, and without one nobody is a tester. Background work (reminders, the blurb check, social posts) never asks it: it reads
 /// seasons straight from the database, the test season included.
 /// </summary>
 public sealed class SeasonAccess(TestSeasons testSeasons, IHttpContextAccessor httpContextAccessor, Organizers organizers)

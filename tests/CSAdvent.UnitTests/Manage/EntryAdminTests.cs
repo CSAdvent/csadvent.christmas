@@ -28,7 +28,7 @@ public sealed class EntryAdminTests
     [InlineData("Ada", false, "A title", "https://example.com/post", BlurbStatus.NeedsDecision, true)]
     [InlineData("Ada", false, "A title", "https://example.com/post", BlurbStatus.CouldNotCheck, true)]
     [InlineData("Ada", false, "A title", "https://example.com/post", BlurbStatus.Waived, false)]
-    // A backup (or an organizer) filled the spot an author dropped out of.
+    // An organizer filled the spot an author dropped out of.
     [InlineData("Bea", true, "A title", "https://example.com/post", null, false)]
     public void SaysWhichSpotsNeedAnOrganizer(string? author, bool droppedOut, string? title, string? url, BlurbStatus? blurb, bool expected)
     {

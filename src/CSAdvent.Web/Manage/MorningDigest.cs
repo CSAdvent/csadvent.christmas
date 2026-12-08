@@ -14,7 +14,7 @@ namespace CSAdvent.Web.Manage;
 /// The organizers' morning digest (#171): the Today panel (<see cref="TodayService"/>) in their inbox at
 /// <see cref="ReminderOptions.DigestAt"/> (8 AM Eastern), once a day for each season on its days of Advent, so only in December,
 /// and on the days of the test season's rehearsal. <see cref="ReminderWorker"/> runs it every 15 minutes, after the blurb
-/// check, the reminders and the backups, so it sees what they did.
+/// check and the reminders, so it sees what they did.
 /// <list type="bullet">
 /// <item>Recorded in <c>sent_reminders</c> like the other once-a-day emails, against the season's first slot and the date in the
 /// season's own calendar (<see cref="AdventSchedule.InSeason"/>): each season gets its own, moving the rehearsal sends the new
@@ -132,17 +132,6 @@ public sealed class MorningDigest(
                 : new ListBlock([.. shown.Spots.Select(spot => SpotLine(spot, shown, report, season, baseUrl))]));
         }
 
-        if (season.Backups.Count > 0)
-        {
-            body.Add(Paragraph("Backup posters:"));
-            body.Add(new ListBlock([.. season.Backups.Select(backup => (IReadOnlyList<EmailSpan>)
-            [
-                backup.StandingBy
-                    ? $"{season.Spot(backup.Day, backup.Part)}: {backup.Name} is standing by to take the spot."
-                    : $"{season.Spot(backup.Day, backup.Part)}: {backup.Name} has been asked, and has until {report.Describe(backup.ExpiresAt)} to answer.",
-            ])]));
-        }
-
         if (season.FailedPosts.Count > 0)
         {
             body.Add(Paragraph("Posts that didn't go out:"));
@@ -186,7 +175,7 @@ public sealed class MorningDigest(
     }
 
     /// <summary>
-    /// One spot. Before its reveal, only whether its post is in: never its title or link, and nothing a backup has sent.
+    /// One spot. Before its reveal, only whether its post is in: never its title or link.
     /// Contact addresses stay on the organizer pages.
     /// </summary>
     private static IReadOnlyList<EmailSpan> SpotLine(TodaySpot spot, TodayDay day, TodayReport report, TodaySeason season, string baseUrl)

@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CSAdvent.Web.Data;
 
 /// <summary>
-/// The "you're on the backup list" email someone got for a season, recorded before it's sent (#137). Leaving the list deletes
-/// their place on it, so this is what stops leaving and joining again from sending the email every time: it goes once per
-/// person and season. Deleted with the season's backup list on February 1 after it (<c>ContactRetention</c>).
+/// The "you're on the backup list" email someone got for a season (#137). The backup posters are gone: nothing reads or writes
+/// this any more. The table stays until it's dropped after the December schema freeze (see <see cref="BackupRound"/>), and
+/// until then <c>ContactRetention</c> deletes a season's records on February 1 after it.
 /// </summary>
 public sealed class BackupSignupEmail
 {

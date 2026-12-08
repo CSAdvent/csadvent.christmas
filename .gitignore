@@ -265,7 +265,7 @@ Generated_Code/
 # to a newer Visual Studio version. Backup files are not needed,
 # because we have git ;-)
 _UpgradeReport_Files/
-# Only at the root: the app has its own Backups folders (backup posters).
+# Only at the root, so a folder of the app's own named Backup* isn't ignored.
 /Backup*/
 UpgradeLog*.XML
 UpgradeLog*.htm

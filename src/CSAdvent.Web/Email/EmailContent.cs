@@ -28,7 +28,7 @@ public sealed record EmailContent
     public string? UnsubscribeUrl { get; init; }
 
     /// <summary>
-    /// About a spot, a request or a backup offer the recipient signed up for, such as an approval or a post link reminder.
+    /// About a spot or a request the recipient signed up for, such as an approval or a post link reminder.
     /// They're part of taking part, so they're always sent, even to someone who unsubscribed, and they have no unsubscribe
     /// link: the <see cref="Reason"/> line says why they're getting it. Everything else is optional.
     /// </summary>

@@ -8,7 +8,7 @@ namespace CSAdvent.Web.Calendar;
 /// <summary>
 /// When each day's posts are revealed: midnight on December {day} of the season's year, in the configured time zone. The
 /// test season's days follow its rehearsal instead (<see cref="TestSeasons"/>), so everything built on these dates (reveals,
-/// reminders, backup asks) can be tried any time. Reveal times are always computed, never stored.
+/// reminders, the blurb check) can be tried any time. Reveal times are always computed, never stored.
 /// <para>
 /// Each question about the time has an overload that takes <c>now</c>. Background runs are given the time they run at (the
 /// <c>/dev/.../run?at=</c> endpoints and the tests give any time), so they pass it on, rather than let the schedule read the
@@ -135,7 +135,7 @@ public sealed class AdventSchedule
         now >= GetCalendarStart(year, claimsOpenAt) && now < GetCalendarEnd(year);
 
     /// <summary>
-    /// When a season's requests and backup list are deleted: the start of February 1 after it, in the reveal time zone. The
+    /// When a season's requests are deleted: the start of February 1 after it, in the reveal time zone. The
     /// privacy page promises this date, and <see cref="Retention.ContactRetention"/> keeps the promise.
     /// </summary>
     public DateTimeOffset GetContactDeletionTime(int year) => FromLocalTime(new DateTime(year + 1, 2, 1));

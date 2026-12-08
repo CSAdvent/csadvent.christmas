@@ -21,7 +21,7 @@
         <h1 class="text-3xl font-bold tracking-tight text-slate-900">You're unsubscribed</h1>
         <p class="mt-4 text-slate-700">
             We won't send <strong class="text-slate-900">@_address</strong> any more of our optional emails: no announcements,
-            no daily posts during Advent, and no invitations to future seasons. If you have a spot, a request or a backup offer,
+            no daily posts during Advent, and no invitations to future seasons. If you have a spot or a request,
             we'll still email you about it, because you signed up for it.
         </p>
         <p class="mt-4 text-slate-700">Changed your mind?</p>
@@ -39,8 +39,8 @@
         <h1 class="text-3xl font-bold tracking-tight text-slate-900">Unsubscribe from C# Advent's emails?</h1>
         <p class="mt-4 text-slate-700">
             We'll stop sending our optional emails to <strong class="text-slate-900">@_address</strong>: announcements, the
-            daily posts during Advent, and invitations to future seasons. Emails about a spot, request or backup offer you
-            signed up for still come, because they're part of taking part. You can turn the optional emails back on here or on
+            daily posts during Advent, and invitations to future seasons. Emails about a spot or request you signed up for
+            still come, because they're part of taking part. You can turn the optional emails back on here or on
             your <a href="profile" class="text-advent-700 underline">profile</a> any time.
         </p>
         <form method="post" action="@($"{EmailOptOutLinks.StopPath.TrimStart('/')}?token={Uri.EscapeDataString(Token!)}")" class="mt-6">

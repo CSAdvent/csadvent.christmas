@@ -14,7 +14,6 @@ public sealed class RetrospectiveDraftTests
         Authors: 45,
         FirstTimeAuthors: 12,
         AuthorsBySeasonsWritten: [new(1, 12), new(2, 20), new(3, 10), new(9, 3)],
-        BackupsSteppedIn: traffic ? 2 : 0,
         Requests: traffic ? 130 : 0,
         RequestsFirstDay: traffic ? 61 : 0,
         Views: traffic ? 4321 : 0,
@@ -37,7 +36,7 @@ public sealed class RetrospectiveDraftTests
         Assert.Contains("- **48 posts** by **45 authors**, two a day from December 1 to 25.", body);
         Assert.Contains("- **12 first-time authors** and **33 returning**, who'd written for C# Advent before.", body);
         Assert.Contains("3 of this season's authors have now written for C# Advent in 9 different seasons.", body);
-        Assert.Contains("Backup posters stepped in **2 times**", body);
+        Assert.DoesNotContain("Backup posters", body);
         Assert.Contains("130 requests for spots, 61 of them in the first 24 hours", body);
         Assert.Contains("Readers clicked through to the posts **12,345 times** in December, and opened their pages on our site 4,321 times.", body);
         Assert.Contains("The busiest day was December 3, with 1,500 clicks.", body);
@@ -70,7 +69,6 @@ public sealed class RetrospectiveDraftTests
         Assert.DoesNotContain("## Readers", body);
         Assert.DoesNotContain("most-read", body);
         Assert.DoesNotContain("social media", body);
-        Assert.DoesNotContain("Backup posters", body);
         Assert.DoesNotContain("requests", body);
     }
 

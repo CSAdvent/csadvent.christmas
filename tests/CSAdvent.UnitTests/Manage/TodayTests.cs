@@ -95,23 +95,14 @@ public sealed class TodayTests
     }
 
     [Fact]
-    public void TheReportGivesTimesAsTheScheduleDoes()
+    public void TheDigestGivesTimesInTheSitesTimeZone()
     {
-        var late = new DateTimeOffset(2026, 12, 7, 3, 0, 0, TimeSpan.Zero);
-
-        Assert.Equal("10:00 PM Eastern on December 6", SampleReport().Describe(late));
-        Assert.Equal(Schedule().Describe(late), SampleReport().Describe(late));
-    }
-
-    [Fact]
-    public void TheDigestCallsTheTimeZoneWhatTheSiteCallsIt()
-    {
-        // Advent:TimeZone and Advent:TimeZoneName, rather than "Eastern" whatever the zone (#246).
-        var report = SampleReport(SampleSeason()) with { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London"), TimeZoneName = "UK time" };
+        // Advent:TimeZone, rather than Eastern whatever the zone (#246).
+        var report = SampleReport(SampleSeason()) with { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/London") };
 
         var text = EmailText.Render(MorningDigest.Email(report, SampleSeason(), Site), Site.BaseUrl);
 
-        Assert.Contains("- December 7, post 2: Barbara Liskov has been asked, and has until 4:00 PM UK time on December 6 to answer.", text);
+        Assert.Contains("Mastodon: automatic at 3 PM", text);
         Assert.DoesNotContain("Eastern", text);
     }
 
@@ -142,7 +133,7 @@ public sealed class TodayTests
         Assert.Contains("- Needs attention: Post 2: Grace Hopper. No post yet. Open (https://csadvent.christmas/manage/entries/42)", text);
         Assert.Contains("Tomorrow, December 7:", text);
         Assert.Contains("- Needs attention: Post 2: Open (dropped out).", text);
-        Assert.Contains("- December 7, post 2: Barbara Liskov has been asked, and has until 11:00 AM Eastern on December 6 to answer.", text);
+        Assert.DoesNotContain("Backup", text);
         Assert.Contains("- December 5, post 2 on X: did it go out? (https://csadvent.christmas/manage/social?year=2026&day=5) X didn't answer in time.", text);
         Assert.Contains("1 email the queue gave up on: Today's posts (1). Retry or discard them (https://csadvent.christmas/manage/emails/queue).", text);
         Assert.Contains("Requests waiting: 2", text);
@@ -179,7 +170,7 @@ public sealed class TodayTests
     [Fact]
     public void AQuietMorningSaysNothingNeedsThem()
     {
-        var season = SampleSeason(backups: [], failed: []);
+        var season = SampleSeason(failed: []);
         var quiet = season with { Days = [.. season.Days.Select(d => d with { Spots = [.. d.Spots.Where(s => !s.NeedsAttention)] })] };
 
         Assert.Equal("Nothing needs you this morning.", MorningDigest.Preview(SampleReport(quiet, failedEmails: []), quiet));
@@ -192,6 +183,6 @@ public sealed class TodayTests
 
         Assert.True(entry.IsForOrganizers);
         Assert.Equal("morning-digest", entry.Sample(Site).Kind);
-        Assert.Contains("has until 11:00 AM Eastern on December 6 to answer.", EmailText.Render(entry.Sample(Site), Site.BaseUrl));
+        Assert.Contains("Mastodon: automatic at 10 AM", EmailText.Render(entry.Sample(Site), Site.BaseUrl));
     }
 }

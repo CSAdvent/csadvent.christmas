@@ -10,7 +10,7 @@ public enum EmailPriority
 {
     /// <summary>
     /// Transactional emails and everything to the organizers' inbox: someone has just done something and is waiting for it,
-    /// or it's about their spot, a request or a backup offer. Also the day-of last call, and samples and tests organizers send.
+    /// or it's about their spot or a request. Also the day-of last call, and samples and tests organizers send.
     /// </summary>
     Urgent = 0,
 

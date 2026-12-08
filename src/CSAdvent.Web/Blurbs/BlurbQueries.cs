@@ -13,7 +13,6 @@ public sealed record BlurbState(
     DateTimeOffset StatusSince,
     DateTimeOffset? CheckedAt,
     string? DecidedBy,
-    bool BackupRequested,
     string? Quote = null,
     string? Reason = null)
 {
@@ -50,8 +49,7 @@ public static class Labels
 }
 
 /// <summary>A post's blurb check in full, for its entry page: whether it applies, the status, and the deadline.</summary>
-/// <param name="StandingBy">For a missing blurb, the backup standing by to take the spot (#148).</param>
-public sealed record BlurbDetails(int SlotId, bool Applies, bool Enabled, bool HasPost, BlurbState? State, DateTimeOffset Deadline, BlurbBackup? StandingBy = null);
+public sealed record BlurbDetails(int SlotId, bool Applies, bool Enabled, bool HasPost, BlurbState? State, DateTimeOffset Deadline);
 
 /// <summary>What the pages read about blurb checks.</summary>
 public sealed class BlurbQueries(AdventDbContext db, AdventSchedule schedule, IOptions<BlurbOptions> options, IOptions<SocialPostingOptions> posting)
@@ -99,24 +97,15 @@ public sealed class BlurbQueries(AdventDbContext db, AdventSchedule schedule, IO
         }
 
         var check = await db.BlurbChecks.AsNoTracking().SingleOrDefaultAsync(c => c.SlotId == slotId && c.PostUrl == slot.PostUrl, cancellationToken);
-        var standingBy = check?.Status is BlurbStatus.Missing
-            ? await db.BackupOffers
-                .AsNoTracking()
-                .Where(o => o.SlotId == slotId && o.Status == BackupOfferStatus.Accepted && o.PostUrl != null)
-                .Select(o => new BlurbBackup(o.AuthorName ?? o.Substitute.Name, o.PostTitle, o.PostUrl!))
-                .FirstOrDefaultAsync(cancellationToken)
-            : null;
-
         return new BlurbDetails(
             slotId,
             BlurbRules.AppliesTo(slot.SeasonYear),
             IsEnabled,
             slot.PostUrl is not null,
             check is null ? null : State(check),
-            BlurbRules.Deadline(schedule, posting.Value, slot.SeasonYear, slot.Day, slot.Part),
-            standingBy);
+            BlurbRules.Deadline(schedule, posting.Value, slot.SeasonYear, slot.Day, slot.Part));
     }
 
     private static BlurbState State(BlurbCheck check) =>
-        new(check.Status, check.Detail, check.StatusSince, check.CheckedAt, check.DecidedBy, check.BackupRequestedAt is not null, check.Quote, check.Reason);
+        new(check.Status, check.Detail, check.StatusSince, check.CheckedAt, check.DecidedBy, check.Quote, check.Reason);
 }

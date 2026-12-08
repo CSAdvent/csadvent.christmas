@@ -4,8 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace CSAdvent.Web.Data;
 
 /// <summary>
-/// A backup poster: someone on standby to fill a spot whose author hasn't sent their post's link, asked one at a time in
-/// sign-up order (see <c>BackupService</c>). Everything here is private.
+/// Someone on a season's backup list. The backup posters are gone: nothing adds to the list or reads it any more. The table
+/// stays until it's dropped after the December schema freeze (see <see cref="BackupRound"/>), and until then
+/// <c>ContactRetention</c> deletes a season's list on February 1 after it, as the privacy page says. Everything here is private.
 /// </summary>
 public sealed class Substitute
 {
@@ -15,15 +16,12 @@ public sealed class Substitute
 
     public Season Season { get; private set; } = null!;
 
-    /// <summary>The signed-in contributor, if they signed up while signed in.</summary>
     public int? ContributorId { get; init; }
 
     public Contributor? Contributor { get; private set; }
 
-    /// <summary>The name to show on the calendar if they fill a spot.</summary>
     public required string Name { get; set; }
 
-    /// <summary>Where their name links on the calendar, like a claim's link. Not their post.</summary>
     public string? Link { get; set; }
 
     public required string Email { get; set; }
@@ -32,7 +30,6 @@ public sealed class Substitute
 
     public DateTimeOffset SignedUpAt { get; init; }
 
-    /// <summary>The slot the organizer moved them into. Substitutes who couldn't step in stay on the list for the next dropout.</summary>
     public int? AssignedSlotId { get; set; }
 
     public Slot? AssignedSlot { get; set; }

@@ -10,7 +10,7 @@
 
 - **The calendar.** Each day's posts are revealed at midnight Eastern. Every season since 2017 is in the archive, with author pages, search, RSS and a look back at each year.
 - **Sign-ups.** Authors sign in with GitHub to request a spot, and organizers approve requests. Then each author adds their own post on My spots.
-- **Keeping the calendar full.** Reminders and a daily email go to authors. A backup list steps in when a post is missing or an author drops out.
+- **Keeping the calendar full.** Reminders and a daily email go to authors. A spot an author drops out of opens up again, and a day that passes without a post can be filled in later.
 - **The blurb check.** Each post must open by linking back to the calendar, and Claude Haiku (through Anthropic's API) checks that it does.
 - **Social announcements.** Posts go out automatically on Bluesky, Mastodon, Facebook and X, and are ready to copy for LinkedIn and Reddit.
 - **An email list,** for announcements and each day's posts. Everything the site sends goes through one queue that keeps it under Azure's email limits.
@@ -71,7 +71,6 @@ Everything here works in Development only. Emails land in MailPit.
 |---|---|
 | `/dev/emails` | Previews every email with sample data, with when it's sent and who gets it |
 | `POST /dev/reminders/run?at=2026-12-03T15:00:00Z` | Sends the reminders and daily emails due at that time |
-| `POST /dev/backups/run?at=…&year=…` | Asks backup posters about spots that need them |
 | `POST /dev/blurbs/run?at=…&year=…` | Runs the blurb check, against built-in sample posts and a stand-in for Claude |
 | `POST /dev/social/run?at=…` | Runs automatic social posting in dry-run mode, which only logs |
 | `POST /dev/announcements/run?at=…&year=…` | Queues announcements and invitations that are due |

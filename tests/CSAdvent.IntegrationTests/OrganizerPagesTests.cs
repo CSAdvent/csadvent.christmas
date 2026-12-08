@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CSAdvent.IntegrationTests;
 
 /// <summary>
-/// The organizer pages on a phone and what needs attention (#169, #170, #173): seasons 2540-2545, and GitHub users from 254001.
+/// The organizer pages on a phone and what needs attention (#169, #170, #173): seasons 2540 and 2542-2545, and GitHub users from 254001.
 /// </summary>
 public sealed partial class OrganizerPagesTests(AppHostFixture fixture)
 {
@@ -44,39 +44,6 @@ public sealed partial class OrganizerPagesTests(AppHostFixture fixture)
         Assert.Contains("December 3 · Post 1", attention);
         Assert.DoesNotContain("Ada Ready", attention);
         Assert.Contains("href=\"manage/entries?year=2540\"", attention);
-    }
-
-    [Fact]
-    public async Task TheEntryEditorShowsWhoWasAskedToStepIn()
-    {
-        var now = DateTimeOffset.UtcNow;
-        await TestSeasons.EnsureAsync(fixture, 2541, claimsOpen: true, season =>
-        {
-            Spot(season, 5).AuthorName = "Dan Late";
-            season.Substitutes.Add(new Substitute { Name = "Eve Backup", Email = "eve-2541@example.com", SignedUpAt = now.AddDays(-3) });
-            season.Substitutes.Add(new Substitute { Name = "Fay Backup", Email = "fay-2541@example.com", SignedUpAt = now.AddDays(-2) });
-        });
-        int slotId;
-        await using (var db = await fixture.CreateDbContextAsync())
-        {
-            slotId = await db.Slots.Where(s => s.SeasonYear == 2541 && s.Day == 5 && s.Part == 1).Select(s => s.Id).SingleAsync(CancellationToken);
-            var backups = await db.Substitutes.Where(s => s.SeasonYear == 2541).OrderBy(s => s.SignedUpAt).ToListAsync(CancellationToken);
-            if (!await db.BackupOffers.AnyAsync(o => o.SlotId == slotId, CancellationToken))
-            {
-                db.BackupOffers.Add(new BackupOffer { SlotId = slotId, SubstituteId = backups[0].Id, AskedAt = now.AddHours(-6), ExpiresAt = now.AddHours(-2), Status = BackupOfferStatus.Declined, RespondedAt = now.AddHours(-5) });
-                db.BackupOffers.Add(new BackupOffer { SlotId = slotId, SubstituteId = backups[1].Id, AskedAt = now.AddHours(-2), ExpiresAt = now.AddHours(2), Status = BackupOfferStatus.Asked });
-                await db.SaveChangesAsync(CancellationToken);
-            }
-        }
-
-        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
-        var page = WebUtility.HtmlDecode(await organizer.GetPageAsync($"/manage/entries/{slotId}"));
-
-        Assert.Contains("Backup posters asked", page);
-        Assert.True(page.IndexOf("Eve Backup", StringComparison.Ordinal) < page.IndexOf("Fay Backup", StringComparison.Ordinal), "Backups are listed in the order they were asked.");
-        Assert.Contains("href=\"mailto:fay-2541@example.com\"", page);
-        Assert.Contains("They said not this time.", page);
-        Assert.Contains("No answer yet.", page);
     }
 
     [Fact]

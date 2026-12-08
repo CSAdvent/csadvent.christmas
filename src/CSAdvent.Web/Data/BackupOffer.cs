@@ -5,25 +5,16 @@ namespace CSAdvent.Web.Data;
 
 public enum BackupOfferStatus
 {
-    /// <summary>Emailed; they can accept or decline. After <see cref="BackupOffer.ExpiresAt"/> the next backup is asked too.</summary>
     Asked,
-
-    /// <summary>They said not this time, so the next backup is asked.</summary>
     Declined,
-
-    /// <summary>They sent a post. It goes on the calendar at the reveal if the original author's link still hasn't arrived.</summary>
     Accepted,
-
-    /// <summary>Their post replaced the original author's.</summary>
     Used,
-
-    /// <summary>Closed without being used: the original author's link arrived, or someone else stepped in.</summary>
     Withdrawn,
 }
 
 /// <summary>
-/// One backup poster asked about one spot whose author hadn't sent their post's link. Everything here is private, and goes
-/// when the season's backup list is deleted.
+/// One backup poster asked about one spot. The backup posters are gone: nothing reads or writes this any more. It stays in the
+/// model only until its table is dropped after the December schema freeze (see <see cref="BackupRound"/>).
 /// </summary>
 public sealed class BackupOffer
 {
@@ -39,14 +30,11 @@ public sealed class BackupOffer
 
     public DateTimeOffset AskedAt { get; init; }
 
-    /// <summary>When the next backup gets asked too. They can still accept after this, while the spot needs a post.</summary>
     public DateTimeOffset ExpiresAt { get; init; }
 
     public BackupOfferStatus Status { get; set; }
 
     public DateTimeOffset? RespondedAt { get; set; }
-
-    // What goes on the calendar if this offer is used.
 
     public string? AuthorName { get; set; }
 
@@ -71,16 +59,11 @@ internal sealed class BackupOfferConfiguration : IEntityTypeConfiguration<Backup
         builder.Property(o => o.PostUrl).HasMaxLength(500);
         builder.Property(o => o.Version).IsRowVersion();
 
-        // A backup has one ask waiting about a spot at most, so two runs (or replicas) asking the same backup at once can't
-        // both send it. They're asked once per round (BackupRound, #153): a new round withdraws the asks nobody answered, and
-        // asks everyone again.
         builder.HasIndex(o => new { o.SlotId, o.SubstituteId })
             .IsUnique()
             .HasDatabaseName("ix_backup_offers_one_ask")
             .HasFilter($"status = '{nameof(BackupOfferStatus.Asked)}'");
 
-        // Only one backup can be waiting to take a spot: a second acceptance hits this index. Used offers aren't included, so
-        // if a backup who filled a spot drops out too, the spot can be offered again; the slot's xmin guards using it twice.
         builder.HasIndex(o => o.SlotId)
             .IsUnique()
             .HasDatabaseName("ix_backup_offers_one_taker")

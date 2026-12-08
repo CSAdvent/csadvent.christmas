@@ -229,7 +229,7 @@ public sealed class AnnouncementService(
         Message =
             $"Sign-ups for C# Advent {year} are open! Pick a day in December, claim it, and write a post about C# for the " +
             "community. Two posts go up each day from December 1 to 25.\n\n" +
-            "Spots go quickly, so don't wait too long. Can't commit to a day? Join the backup list and fill in if an author drops out.",
+            "Spots go quickly, so don't wait too long.",
         ButtonLabel = "Claim your spot",
         ButtonUrl = baseUrl.TrimEnd('/') + "/",
     };

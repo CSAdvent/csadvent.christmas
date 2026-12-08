@@ -36,7 +36,7 @@ public sealed class Season
     /// <summary>The test season only: when it was created or last reset (<see cref="SeasonTesting.SeasonTestingService"/>).</summary>
     public DateTimeOffset? TestingStartedAt { get; set; }
 
-    /// <summary>The test season only: the date that stands in for December 1, so reveals, reminders and backup asks can be tried any time.</summary>
+    /// <summary>The test season only: the date that stands in for December 1, so reveals, reminders and the blurb check can be tried any time.</summary>
     public DateOnly? RehearsalStartsOn { get; set; }
 
     /// <summary>The test season only: who can see it and take part, besides the organizers.</summary>

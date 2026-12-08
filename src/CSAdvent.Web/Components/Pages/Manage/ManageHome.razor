@@ -82,7 +82,7 @@
     @if (_past.Count > 0)
     {
         <h2 class="mt-10 text-xl font-semibold text-slate-900">Past seasons</h2>
-        <p class="mt-1 text-slate-600">Open a past season to see its entries, requests, backup posters and announcements.</p>
+        <p class="mt-1 text-slate-600">Open a past season to see its entries, requests and announcements.</p>
         <div class="relative mt-4 overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 text-slate-500">
@@ -101,7 +101,6 @@
                             <td class="py-2 text-right">
                                 <a href="manage/entries?year=@season.Year" class="text-advent-700 underline">Entries</a>
                                 · <a href="manage/requests?year=@season.Year&status=approved" class="text-advent-700 underline">Requests</a>
-                                · <a href="manage/backups?year=@season.Year" class="text-advent-700 underline">Backups</a>
                                 · <a href="manage/social?year=@season.Year" class="text-advent-700 underline">Social</a>
                                 · <a href="archive/@season.Year" class="text-advent-700 underline">Archive</a>
                             </td>

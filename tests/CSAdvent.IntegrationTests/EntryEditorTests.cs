@@ -38,7 +38,7 @@ public sealed class EntryEditorTests(AppHostFixture fixture)
     }
 
     [Fact]
-    public async Task OrganizersPutSubstitutesIntoOpenSpots()
+    public async Task OrganizersPutSomeoneIntoAnOpenSpot()
     {
         await EnsureSeasonAsync();
         var slotId = await SlotIdAsync(2, 1);
@@ -46,14 +46,14 @@ public sealed class EntryEditorTests(AppHostFixture fixture)
 
         var response = await organizer.PostFormAsync($"/manage/entries/{slotId}", "entry", new()
         {
-            ["Form.AuthorName"] = "Sam Substitute",
+            ["Form.AuthorName"] = "Sam Fillin",
             ["Form.AuthorUrl"] = "https://example.com/sam",
             ["Form.ContactEmail"] = "sam@example.com",
         });
 
         Assert.Equal($"/manage/entries/{slotId}?done=saved", TestBrowser.PathOf(response.Headers.Location!));
         var slot = await LoadAsync(slotId);
-        Assert.Equal(("Sam Substitute", "https://example.com/sam", "sam@example.com"), (slot.AuthorName, slot.AuthorUrl, slot.Contact?.Email));
+        Assert.Equal(("Sam Fillin", "https://example.com/sam", "sam@example.com"), (slot.AuthorName, slot.AuthorUrl, slot.Contact?.Email));
         Assert.Null(slot.ContributorId);
     }
 

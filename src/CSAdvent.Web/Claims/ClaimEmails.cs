@@ -89,11 +89,7 @@ public static class ClaimEmails
             $"One thing to know now: every post opens with the C# Advent blurb, a line saying it's part of the {claim.Year} C# Advent " +
             $"calendar with a link to {BlurbRules.Host}. Any wording is fine. For example:");
         yield return Paragraph("This post is part of the ", Link(blurb.Calendar, BlurbRules.SiteUrl), $": {blurb.Rest}");
-        yield return Paragraph(
-            (claim.FillInBy is null
-                ? "We check every post, and one without it when it's announced may go to a backup poster. "
-                : "We check every post, and only announce one that has it. ") +
-            "Once you have a spot, this example is ready to copy on your My spots page.");
+        yield return Paragraph("We check every post, and only announce one that has it. Once you have a spot, this example is ready to copy on your My spots page.");
     }
 
     public static EmailContent NewRequest(ClaimEmailDetails claim, SiteOptions site) => new()
@@ -143,14 +139,14 @@ public static class ClaimEmails
                 [
                     $"Open your post by saying it's part of the {claim.Year} C# Advent calendar, with a link to ", Link(Host(site), Site(site)),
                     ", so your readers can find the rest of the Advent. Any wording is fine; there's one ready to paste on your My spots page. " +
-                    "We check every post, and one without it when it's announced goes to a backup poster.",
+                    "We check every post, and only announce one that has it.",
                 ],
                 [$"Keep it to yourself until December {claim.Day}, then publish it and share it with #csharp and #csadvent."],
                 ["When you know your post's title and URL, sign in and add them on your ", Link("My spots", MySpots(site)), " page. That's how they get onto the calendar."]),
             Button("Add your post details", MySpots(site)),
             Paragraph(
                 "Can't make it after all? Drop out from your ", Link("My spots", MySpots(site)),
-                " page as soon as you can, and we'll offer your day to our backup posters."),
+                " page as soon as you can, so someone else can take your day."),
             Paragraph("The full rules are in our ", Link("terms", $"{Site(site)}/terms"), "."),
             SignOff,
         ],
@@ -223,9 +219,9 @@ public static class ClaimEmails
                     $"Thanks for asking for {claim.Spot} in C# Advent {claim.Year}. That spot has gone to another author, and every " +
                     "spot on the calendar is taken now."),
                 Paragraph(
-                    "You can still join the backup list. When an author drops out, or their post doesn't arrive, we ask the backups " +
-                    "one at a time, in the order they signed up."),
-                Button("Join the backup list", $"{Site(site)}/backups/{claim.Year}"),
+                    "Spots sometimes open up again when an author drops out, and a day that passes without a post can still be " +
+                    "filled in, so keep an eye on the calendar."),
+                Button("See the calendar", Site(site)),
                 Paragraph("Questions? Just reply to this email."),
                 SignOff,
             ],
