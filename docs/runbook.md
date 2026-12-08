@@ -239,7 +239,11 @@ or anyone they invite to help (Organizers on the Site, below).
   seasons' posts got one too, when this started (October 2026), except those already dead or failing; one that comes
   back gets its snapshot then.
 - **Dead links (from December 26, all year):** once a season is over, its posts join the dead-link check, a few posts
-  every 15 minutes, each about once a month. A post that fails three checks in a row, days apart, is dead, and readers
+  every 15 minutes, each about once a month. A check fails if the page is missing or the site is down, and also if the
+  post now lands on a home page (its site's, or a spam site's), on a site selling domains, or on a parking page (a domain
+  that lapsed, like GoDaddy's, which answers every address with a page that sends readers to `/lander`). A tiny page that
+  only sends readers on (a meta refresh or a one-line script) is followed to where they land. A post that fails three
+  checks in a row, days apart, is dead, and readers
   following its link get our earliest snapshot of it, or else the Wayback Machine's saved copy closest to its day, if it
   has one. The organizers get one email at 8 AM Eastern
   ("older C# Advent posts are gone") listing the posts found dead since the day before, with what the check found and
@@ -250,7 +254,9 @@ or anyone they invite to help (Organizers on the Site, below).
     email can ask about all their posts.
   - **No saved copy:** paste one of your own into **Saved copy** if you find one (archive.today, say), or leave it.
   - **A false alarm** (a site that only refuses checks like ours): **It works**. **It's gone** is for a page the check
-    can't tell is gone, such as a domain that's been sold.
+    can't tell is gone, such as a domain someone else now uses for their own pages, or a site that shows the same
+    placeholder at every address. A parking page the check missed (from a provider other than GoDaddy) can be added to
+    `LandingPages.ParkingMarks` in a pull request, with markup only that provider's pages have.
 - **The retrospective (late December or early January, before February 1):** at `/manage/retrospectives`, open the
   season and press **Generate the draft**. It's a whole post written from the season's numbers: posts, first-time and
   returning authors, clicks, the ten most-read posts. Rewrite it as you like, check the preview, and **Publish**. It goes
