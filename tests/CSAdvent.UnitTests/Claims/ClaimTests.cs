@@ -102,6 +102,24 @@ public sealed class ClaimAvailabilityTests
         Assert.Equal(ClaimAvailability.AlreadyClaimed, Check(ClaimsOpened, day: 11, part: 1, CalendarFixtures.December10));
 
     [Fact]
-    public void RevealedDaysCantBeClaimed() =>
-        Assert.Equal(ClaimAvailability.AlreadyRevealed, Check(ClaimsOpened, day: 9, part: 2, CalendarFixtures.December10));
+    public void OpenSpotsOnDaysThatAreOverCanStillBeClaimed() =>
+        Assert.Equal(ClaimAvailability.Open, Check(ClaimsOpened, day: 9, part: 2, CalendarFixtures.December10));
+
+    [Fact]
+    public void TodaysOpenSpotsCanStillBeClaimed() =>
+        Assert.Equal(ClaimAvailability.Open, Check(ClaimsOpened, day: 9, part: 2, new DateTimeOffset(2026, 12, 9, 12, 0, 0, TimeSpan.FromHours(-5))));
+
+    [Fact]
+    public void ClaimedSpotsOnDaysThatAreOverCantBeClaimed() =>
+        Assert.Equal(ClaimAvailability.AlreadyClaimed, Check(ClaimsOpened, day: 10, part: 1, new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.FromHours(-5))));
+
+    [Fact]
+    public void NothingCanBeClaimedOnceTheSeasonIsOver()
+    {
+        var lastMoment = new DateTimeOffset(2026, 12, 25, 23, 59, 59, TimeSpan.FromHours(-5));
+
+        Assert.Equal(ClaimAvailability.Open, Check(ClaimsOpened, day: 25, part: 2, lastMoment));
+        Assert.Equal(ClaimAvailability.SeasonOver, Check(ClaimsOpened, day: 25, part: 2, lastMoment.AddSeconds(1)));
+        Assert.Equal(ClaimAvailability.SeasonOver, Check(ClaimsOpened, day: 3, part: 1, lastMoment.AddSeconds(1)));
+    }
 }

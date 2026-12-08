@@ -92,6 +92,12 @@ public static class EmailCatalog
             "The contributor. Replies go to the organizers.",
             site => ClaimEmails.Approved(SampleClaim with { Day = 5, Part = 2, RequestedDay = 3, RequestedPart = 1 }, site)),
         new(
+            "claim-approved-late",
+            "Request approved for a day that's over",
+            "When an organizer approves a request into a spot whose day is over, so its post fills in a gap late (time travel).",
+            "The contributor. Replies go to the organizers.",
+            site => ClaimEmails.Approved(SampleClaim with { FillInBy = new DateOnly(2026, 12, 25) }, site)),
+        new(
             "claim-declined-taken",
             "Request declined: the spot's gone",
             "When an organizer declines a request whose spot has gone to someone else, while other days are still open.",

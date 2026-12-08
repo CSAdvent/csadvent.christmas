@@ -27,6 +27,12 @@ public sealed record EntryAnnouncements(
 
     /// <summary>The post in one line, if its author gave one (#208).</summary>
     public string? Summary { get; init; }
+
+    /// <summary>
+    /// Its author got the spot after its day was over, to fill it in (<see cref="TimeTravel"/>), so it's announced automatically
+    /// once it's ready, after its day.
+    /// </summary>
+    public bool IsTimeTravel { get; init; }
 }
 
 public sealed record AnnouncementDay(int Year, int Day, int SlotsPerDay, bool IsRevealed, DateTimeOffset RevealsAt, IReadOnlyList<EntryAnnouncements> Entries);
@@ -46,6 +52,7 @@ public sealed class SocialService(
     AdventDbContext db,
     AdventSchedule schedule,
     BlurbQueries blurbs,
+    TimeTravel timeTravel,
     TimeProvider timeProvider,
     IOptions<SiteOptions> site,
     IOptions<SocialAccountsOptions> accounts)
@@ -83,6 +90,12 @@ public sealed class SocialService(
         // Once the day is over, anything posted is late and opens by thanking the author, except what went out on the day,
         // which the page shows as it was posted.
         var dayEnds = schedule.GetDayEndTime(year, day);
+
+        // Only a day that's over can have time-travel spots.
+        var late = now >= dayEnds
+            ? (await timeTravel.GetSeasonAsync(year, cancellationToken)).Where(s => s.Day == day).Select(s => s.SlotId).ToHashSet()
+            : [];
+
         var entries = slots.Select(s =>
         {
             var announcement = new Announcement(year, day, s.Part, s.SlotsPerDay, s.Title, s.Author, s.Accounts ?? AuthorAccounts.None, site.Value.BaseUrl) { Summary = s.Summary };
@@ -100,6 +113,7 @@ public sealed class SocialService(
                 checks is null ? null : checks.GetValueOrDefault(s.Id, new BlurbState(BlurbStatus.Waiting, null, now, null, null, false)))
             {
                 Summary = s.Summary,
+                IsTimeTravel = late.Contains(s.Id),
             };
         });
 

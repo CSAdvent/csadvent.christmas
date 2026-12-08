@@ -1,10 +1,12 @@
 @page "/my-spots/{SlotId:int}"
 @attribute [Authorize]
+@using System.Globalization
 @using CSAdvent.Web.Auth
 @using CSAdvent.Web.Blurbs
 @using CSAdvent.Web.Components.Contributors
 @using CSAdvent.Web.Contributors
 @inject MySpotsService MySpots
+@inject AdventSchedule Schedule
 @inject BlurbQueries Blurbs
 @inject BlurbSelfCheckService SelfChecks
 @inject NavigationManager Navigation
@@ -32,6 +34,8 @@
     <p class="mt-2 max-w-2xl text-slate-600">
         @(spot.IsPublished
             ? "Your post has been revealed. A new title or summary shows straight away, and we let the organizers know. A new link waits for an organizer to check it, because every link we've shared to your post goes there."
+            : spot.IsTimeTravel
+                ? $"December {spot.Day} is over, and you're filling in its missing post. Publish it as soon as it's ready, then add it here by the end of {LastDay(spot)}. It goes on the calendar straight away, and we announce it{(BlurbRules.AppliesTo(spot.Year) ? " once it has the C# Advent blurb" : "")}."
             : spot.IsRevealed
                 ? "Your day has been revealed, so changes show on the calendar right away."
                 : $"Your post is revealed on the calendar at midnight Eastern on December {spot.Day}. Don't publish it before then.")
@@ -100,7 +104,7 @@
         </div>
     </EditForm>
 
-    @if (spot.Values.PostUrl is not null && !spot.IsDayOver && BlurbRules.AppliesTo(spot.Year) && Blurbs.IsEnabled)
+    @if (spot.Values.PostUrl is not null && spot.IsOpenForItsPost && BlurbRules.AppliesTo(spot.Year) && Blurbs.IsEnabled)
     {
         <section class="mt-8 max-w-2xl"><PostBlurbCheck SlotId="spot.SlotId" Year="spot.Year" IsRevealed="spot.IsRevealed" State="_blurb" ReturnUrl="@($"my-spots/{spot.SlotId}")" /></section>
     }
@@ -195,6 +199,10 @@ else if (Done == "dropped")
 
         await HandleAsync(outcome);
     }
+
+    /// <summary>"December 25": the last day a time-travel spot's post can be added on.</summary>
+    private string LastDay(MySpotDetails spot) =>
+        Schedule.GetDate(spot.Year, CSAdvent.Web.Data.Season.DaysInAdvent).ToString("MMMM d", CultureInfo.InvariantCulture);
 
     private async Task DropOutAsync() => await HandleAsync(await MySpots.DropOutAsync(_contributorId, SlotId, DropOut!.Version));
 

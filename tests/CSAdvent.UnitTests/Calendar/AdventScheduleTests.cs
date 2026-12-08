@@ -89,6 +89,14 @@ public sealed class AdventScheduleTests
     }
 
     [Fact]
+    public void TimeTravelPostsGoOutUntilTheEndOfDecember()
+    {
+        var schedule = CreateSchedule(new FakeTimeProvider(new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.FromHours(-5))));
+
+        Assert.Equal(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.FromHours(-5)), schedule.GetTimeTravelEnd(2026));
+    }
+
+    [Fact]
     public void ClaimsOpenAtTheScheduledTimeAndNeverIfUnscheduled()
     {
         var opensAt = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.FromHours(-4));

@@ -83,6 +83,7 @@ builder.Services.AddScoped<ArchiveService>();
 builder.Services.AddScoped<HomeService>();
 builder.Services.AddScoped<CalendarFileService>();
 builder.Services.AddScoped<ClaimService>();
+builder.Services.AddScoped<TimeTravel>();
 builder.Services.AddOptions<ClaimOptions>()
     .BindConfiguration(ClaimOptions.SectionName)
     .ValidateDataAnnotations()

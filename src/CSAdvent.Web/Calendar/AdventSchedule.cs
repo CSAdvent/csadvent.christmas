@@ -109,6 +109,13 @@ public sealed class AdventSchedule
     public bool IsFinished(int year, DateTimeOffset now) => IsDayOver(year, Season.DaysInAdvent, now);
 
     /// <summary>
+    /// When a time-travel spot's post (<see cref="Claims.TimeTravel"/>) stops being checked for the blurb and announced: a week
+    /// after the last day starts, so the end of December (or a week after its rehearsal's last day). Its post can only be added
+    /// until the season <see cref="IsFinished"/>, so one that arrives on the last day still has the days after to go out.
+    /// </summary>
+    public DateTimeOffset GetTimeTravelEnd(int year) => FromLocalTime(GetDate(year, Season.DaysInAdvent).AddDays(7).ToDateTime(TimeOnly.MinValue));
+
+    /// <summary>
     /// When the home page starts showing a season's calendar: when its sign-ups open, or at the first reveal if that's
     /// sooner or sign-ups aren't scheduled.
     /// </summary>

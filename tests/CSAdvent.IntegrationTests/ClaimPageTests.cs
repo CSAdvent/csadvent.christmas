@@ -198,7 +198,7 @@ public sealed partial class ClaimPageTests(AppHostFixture fixture)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync(CancellationToken);
-        Assert.Contains("Agree to publish your post on your day to continue.", html);
+        Assert.Contains("Agree to publish your post in time to continue.", html);
         Assert.Matches("name=\"Form\\.AgreeToTerms\"[^>]*checked|checked[^>]*name=\"Form\\.AgreeToTerms\"", html);
         Assert.Contains("value=\"Forgetful\"", html);
         await using var db = await fixture.CreateDbContextAsync();

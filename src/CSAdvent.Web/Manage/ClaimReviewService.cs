@@ -62,6 +62,9 @@ public enum ReviewOutcome
     AlreadyDecided,
     SpotTaken,
     NotFound,
+
+    /// <summary>The season is finished, so nobody could add a post to the spot any more.</summary>
+    SeasonOver,
 }
 
 /// <summary>What the review pages say when an approve or decline doesn't go through. The plain forms pass it on as <c>?error=</c>.</summary>
@@ -73,6 +76,7 @@ public static class ReviewMessages
     {
         ReviewOutcome.SpotTaken => "spot-taken",
         ReviewOutcome.AlreadyDecided => "already-decided",
+        ReviewOutcome.SeasonOver => "season-over",
         _ => "not-found",
     };
 
@@ -82,6 +86,7 @@ public static class ReviewMessages
         "already-decided" => "That request has already been approved, declined or withdrawn.",
         ChooseSpot => "Choose the spot to approve them into.",
         "not-found" => "That spot doesn't exist in this season.",
+        "season-over" => "The season is over, so nobody can add a post to it any more. Decline the request instead.",
         _ => null,
     };
 }
@@ -190,6 +195,12 @@ public sealed class ClaimReviewService(AdventDbContext db, AdventSchedule schedu
         if (slot.IsClaimed)
         {
             return ReviewOutcome.SpotTaken;
+        }
+
+        // A spot whose day is over can be approved into until then (TimeTravel), after which its post can't be added.
+        if (schedule.IsFinished(slot.SeasonYear))
+        {
+            return ReviewOutcome.SeasonOver;
         }
 
         var (requestedDay, requestedPart) = (request.Slot.Day, request.Slot.Part);
@@ -302,12 +313,9 @@ public sealed class ClaimReviewService(AdventDbContext db, AdventSchedule schedu
             return ClaimDeclineReason.NotApproved;
         }
 
-        // Only days that aren't revealed yet can still be requested.
-        var openDays = await db.Slots
-            .Where(s => s.SeasonYear == slot.SeasonYear && s.AuthorName == null)
-            .Select(s => s.Day)
-            .ToListAsync(cancellationToken);
-        return openDays.Any(day => !schedule.IsRevealed(slot.SeasonYear, day)) ? ClaimDeclineReason.SpotTaken : ClaimDeclineReason.SeasonFull;
+        // Any open spot can be requested until the season is finished, a revealed day's too (TimeTravel).
+        var anyOpen = await db.Slots.AnyAsync(s => s.SeasonYear == slot.SeasonYear && s.AuthorName == null, cancellationToken);
+        return anyOpen && !schedule.IsFinished(slot.SeasonYear) ? ClaimDeclineReason.SpotTaken : ClaimDeclineReason.SeasonFull;
     }
 
     // Filter and sort the requests before this: EF can't translate a filter on the record it projects to.

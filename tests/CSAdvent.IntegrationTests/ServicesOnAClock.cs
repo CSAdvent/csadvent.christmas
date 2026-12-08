@@ -3,11 +3,13 @@ using CSAdvent.Web.Auth;
 using CSAdvent.Web.Backups;
 using CSAdvent.Web.Blurbs;
 using CSAdvent.Web.Calendar;
+using CSAdvent.Web.Claims;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Contributors;
 using CSAdvent.Web.Data;
 using CSAdvent.Web.Email;
 using CSAdvent.Web.Entries;
+using CSAdvent.Web.Manage;
 using CSAdvent.Web.SeasonTesting;
 using CSAdvent.Web.Snapshots;
 using CSAdvent.Web.Social.Posting;
@@ -59,7 +61,12 @@ internal sealed class ServicesOnAClock(AdventDbContext db, DateTimeOffset now)
         new(db, Schedule, new SampleSnapshotSaver(), Options.Create(new SnapshotOptions { SamplePages = true }), NullLogger<SnapshotService>.Instance);
 
     public MySpotsService MySpots() =>
-        new(db, Schedule, Clock, Composer, Backups(), PostLinks(), Site, Posting, Options.Create(new BlurbOptions()));
+        new(db, Schedule, Clock, Composer, Backups(), PostLinks(), TimeTravel(), Site, Posting, Options.Create(new BlurbOptions()));
+
+    public TimeTravel TimeTravel() => new(db, Schedule);
+
+    /// <summary>Approving and declining requests, with their emails kept in <see cref="Sent"/>.</summary>
+    public ClaimReviewService ClaimReview() => new(db, Schedule, Clock, new EmailClaimNotifier(db, Schedule, Composer, Site));
 
     private EmailComposer Composer => new(
         new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),

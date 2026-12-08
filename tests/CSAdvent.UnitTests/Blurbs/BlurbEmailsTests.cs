@@ -42,6 +42,16 @@ public sealed class BlurbEmailsTests
     }
 
     [Fact]
+    public void APostFilledInAfterItsDayHasNoDeadlineToDecideBy()
+    {
+        var text = Text(BlurbEmails.NeedsDecision(Post with { IsLate = true }, BlurbStatus.NeedsDecision, "The models disagree.", Site));
+
+        Assert.Contains("It was filled in after its day, so it's announced as soon as it passes.", text);
+        Assert.DoesNotContain("Its deadline is", text);
+        Assert.Contains("Its deadline is", Text(BlurbEmails.NeedsDecision(Post, BlurbStatus.NeedsDecision, "The models disagree.", Site)));
+    }
+
+    [Fact]
     public void TheOrganizersHearWhenTheDeadlinePassesWithoutABackup()
     {
         var text = Text(BlurbEmails.DeadlinePassed(Post, Site));

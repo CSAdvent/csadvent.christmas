@@ -75,7 +75,7 @@
                         {
                             <p class="mt-1 text-sm text-slate-600">Your new link is waiting for an organizer.</p>
                         }
-                        @if (spot.Status is EntryStatus.Ready && checksBlurb && !spot.IsDayOver)
+                        @if (spot.Status is EntryStatus.Ready && checksBlurb && spot.IsOpenForItsPost)
                         {
                             <PostBlurbCheck SlotId="spot.SlotId" Year="spot.Year" IsRevealed="spot.IsRevealed" State="_blurbs.GetValueOrDefault(spot.SlotId)" ReturnUrl="my-spots" />
                         }
@@ -85,7 +85,7 @@
                         }
                         <SpotDeadlineList Spot="spot" ChecksBlurb="checksBlurb" />
                     </div>
-                    @if (!spot.IsDayOver || spot.Status is EntryStatus.Ready)
+                    @if (spot.IsOpenForItsPost || spot.Status is EntryStatus.Ready)
                     {
                         <a href="my-spots/@spot.SlotId" class="rounded-lg bg-advent-600 px-4 py-2 font-semibold text-white hover:bg-advent-700">
                             @(spot.Status is EntryStatus.Ready ? "Edit" : "Add your post")
@@ -95,7 +95,7 @@
             }
         </ul>
 
-        @foreach (var season in overview.Spots.Where(s => BlurbRules.AppliesTo(s.Year) && !s.IsDayOver).GroupBy(s => s.Year))
+        @foreach (var season in overview.Spots.Where(s => BlurbRules.AppliesTo(s.Year) && s.IsOpenForItsPost).GroupBy(s => s.Year))
         {
             <SuggestedBlurbBox Year="season.Key" SlotsPerDay="season.First().SlotsPerDay" />
         }

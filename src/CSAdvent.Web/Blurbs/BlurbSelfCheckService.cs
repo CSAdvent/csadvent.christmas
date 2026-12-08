@@ -25,7 +25,8 @@ public enum SelfCheckOutcome
 
 /// <summary>
 /// "Check my post" on My spots (#174), and the check when an author saves a new link: the author's own blurb check, whenever
-/// they like before their day is over, so they hear about a missing blurb, or a page we can't read, days before it matters.
+/// they like before their day is over (or, filling in a day that's over, until the season ends: <see cref="Claims.TimeTravel"/>), so they hear
+/// about a missing blurb, or a page we can't read, before it matters.
 /// Before the reveal it's only information (<see cref="BlurbCheckService.CheckForAuthorAsync"/>). Each person can ask
 /// <see cref="MaxPerHour"/> times an hour, and the checks that go to Claude are capped across everyone
 /// (<see cref="BlurbOptions.SelfChecksPerMonth"/>), so they can't use up the Anthropic spend limit December's checks need.
@@ -60,7 +61,7 @@ public sealed partial class BlurbSelfCheckService(
             return SelfCheckOutcome.NotFound;
         }
 
-        if (spot.Values.PostUrl is null || spot.IsDayOver || !BlurbRules.AppliesTo(spot.Year))
+        if (spot.Values.PostUrl is null || !spot.IsOpenForItsPost || !BlurbRules.AppliesTo(spot.Year))
         {
             return SelfCheckOutcome.NotAvailable;
         }

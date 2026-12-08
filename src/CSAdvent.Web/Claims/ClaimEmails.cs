@@ -27,6 +27,12 @@ public sealed record ClaimEmailDetails(
     /// <summary>The spot they asked for, if it isn't the one they got.</summary>
     public string? AskedFor => RequestedDay > 0 && (RequestedDay, RequestedPart) != (Day, Part) ? Name(RequestedDay, RequestedPart) : null;
 
+    /// <summary>
+    /// For a spot whose day is over (<see cref="TimeTravel"/>): the season's last day, the last one its post can be added on.
+    /// Null for a spot whose day is still to come.
+    /// </summary>
+    public DateOnly? FillInBy { get; init; }
+
     private string Name(int day, int part) => SlotsPerDay > 1 ? $"December {day}, {Year} (post {part})" : $"December {day}, {Year}";
 }
 
@@ -84,8 +90,10 @@ public static class ClaimEmails
             $"calendar with a link to {BlurbRules.Host}. Any wording is fine. For example:");
         yield return Paragraph("This post is part of the ", Link(blurb.Calendar, BlurbRules.SiteUrl), $": {blurb.Rest}");
         yield return Paragraph(
-            "We check every post, and one without it when it's announced may go to a backup poster. Once you have a spot, this " +
-            "example is ready to copy on your My spots page.");
+            (claim.FillInBy is null
+                ? "We check every post, and one without it when it's announced may go to a backup poster. "
+                : "We check every post, and only announce one that has it. ") +
+            "Once you have a spot, this example is ready to copy on your My spots page.");
     }
 
     public static EmailContent NewRequest(ClaimEmailDetails claim, SiteOptions site) => new()
@@ -97,6 +105,9 @@ public static class ClaimEmails
         Body =
         [
             Paragraph($"{claim.DisplayName} asked for {claim.Spot}."),
+            .. claim.FillInBy is null
+                ? Array.Empty<EmailBlock>()
+                : [Paragraph($"Its day is over, so they'd fill in a missing post, by the end of {Date(claim.FillInBy.Value)}. Approving it after then is refused.")],
             Details(
                 new DetailRow("Name", claim.DisplayName),
                 new DetailRow("GitHub", claim.GithubLogin),
@@ -109,7 +120,11 @@ public static class ClaimEmails
         Reason = "You're getting this email because you're a C# Advent organizer.",
     };
 
-    public static EmailContent Approved(ClaimEmailDetails claim, SiteOptions site) => new()
+    /// <summary>To the contributor, when an organizer approves their request into a spot.</summary>
+    public static EmailContent Approved(ClaimEmailDetails claim, SiteOptions site) =>
+        claim.FillInBy is { } fillInBy ? ApprovedLate(claim, fillInBy, site) : ApprovedAhead(claim, site);
+
+    private static EmailContent ApprovedAhead(ClaimEmailDetails claim, SiteOptions site) => new()
     {
         Kind = claim.AskedFor is null ? "claim-approved" : "claim-approved-other-spot",
         Subject = $"You're on the C# Advent calendar: December {claim.Day}",
@@ -136,6 +151,46 @@ public static class ClaimEmails
             Paragraph(
                 "Can't make it after all? Drop out from your ", Link("My spots", MySpots(site)),
                 " page as soon as you can, and we'll offer your day to our backup posters."),
+            Paragraph("The full rules are in our ", Link("terms", $"{Site(site)}/terms"), "."),
+            SignOff,
+        ],
+        Reason = $"You're getting this email because you requested a spot in C# Advent {claim.Year}.",
+        Transactional = true,
+    };
+
+    /// <summary>
+    /// For a spot whose day is over (<see cref="TimeTravel"/>): there's nothing to wait for, so they publish when they're ready,
+    /// add it by the last day, and it's announced once it's in (and has the blurb).
+    /// </summary>
+    private static EmailContent ApprovedLate(ClaimEmailDetails claim, DateOnly fillInBy, SiteOptions site) => new()
+    {
+        Kind = "claim-approved-late",
+        Subject = $"You're on the C# Advent calendar: December {claim.Day}",
+        Preview = "Your request is approved. Here's how to fill in your spot.",
+        Heading = $"You're in, {claim.DisplayName}!",
+        Body =
+        [
+            claim.AskedFor is { } asked
+                ? Paragraph(
+                    $"Your request is approved, for a different day than you asked for: {claim.Spot} is yours, instead of {asked}. " +
+                    "If it doesn't work for you, reply to this email and we'll sort it out.")
+                : Paragraph($"Your request is approved: {claim.Spot} is yours."),
+            Paragraph($"December {claim.Day} is already over, so you're filling in a missing post. Here's what happens next:"),
+            List(
+                ["Prepare your post. It can be about anything related to C#, and it should be in English."],
+                [
+                    $"Open your post by saying it's part of the {claim.Year} C# Advent calendar, with a link to ", Link(Host(site), Site(site)),
+                    ", so your readers can find the rest of the Advent. Any wording is fine; there's one ready to paste on your My spots page. " +
+                    "We check every post, and only announce one that has it.",
+                ],
+                ["There's no day to wait for: publish it as soon as it's ready, and share it with #csharp and #csadvent."],
+                [
+                    "Then sign in and add its title and URL on your ", Link("My spots", MySpots(site)),
+                    $" page, by the end of {Date(fillInBy)}, when the season ends. It goes on the calendar straight away, and we announce " +
+                    "it on social media, thanking you for filling in a missing post.",
+                ]),
+            Button("Add your post details", MySpots(site)),
+            Paragraph("Can't make it after all? Reply to this email, and we'll open the spot up again."),
             Paragraph("The full rules are in our ", Link("terms", $"{Site(site)}/terms"), "."),
             SignOff,
         ],
@@ -190,6 +245,9 @@ public static class ClaimEmails
     private static string Site(SiteOptions site) => site.BaseUrl.TrimEnd('/');
 
     private static string Host(SiteOptions site) => new Uri(site.BaseUrl).Host;
+
+    /// <summary>"December 25".</summary>
+    private static string Date(DateOnly date) => date.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Where contributors add their post's title and URL, or drop out.</summary>
     public static string MySpots(SiteOptions site) => $"{Site(site)}/my-spots";

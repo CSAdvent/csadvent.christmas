@@ -35,7 +35,7 @@ public sealed class ClaimForm
     [SocialAccount(SocialPlatform.X, ErrorMessage = "Enter an X username, such as @you.")]
     public string? X { get; set; }
 
-    [Range(typeof(bool), "true", "true", ErrorMessage = "Agree to publish your post on your day to continue.")]
+    [Range(typeof(bool), "true", "true", ErrorMessage = "Agree to publish your post in time to continue.")]
     public bool AgreeToTiming { get; set; }
 
     [Range(typeof(bool), "true", "true", ErrorMessage = "Agree to the terms to continue.")]

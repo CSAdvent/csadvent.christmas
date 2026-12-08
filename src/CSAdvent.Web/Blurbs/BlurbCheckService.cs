@@ -1,5 +1,6 @@
 using CSAdvent.Web.Backups;
 using CSAdvent.Web.Calendar;
+using CSAdvent.Web.Claims;
 using CSAdvent.Web.Content;
 using CSAdvent.Web.Data;
 using CSAdvent.Web.Email;
@@ -37,7 +38,10 @@ public enum BlurbDecision
 /// <list type="bullet">
 /// <item>Posts are checked from <see cref="BlurbOptions.CheckFrom"/> before their reveal until their day is over, until they
 /// pass. A changed URL starts again, and an unchanged opening isn't sent to Claude twice. Authors can check their own post
-/// any time before their day is over (<see cref="CheckForAuthorAsync"/>, #174).</item>
+/// any time before their day is over (<see cref="CheckForAuthorAsync"/>, #174). A time-travel spot's post, which arrives after
+/// its day (<see cref="TimeTravel"/>), is checked from then until it passes, as long as time travel lasts
+/// (<see cref="AdventSchedule.GetTimeTravelEnd"/>). Its author sees how it stands on My spots, and only the organizers are
+/// emailed, when it needs their decision.</item>
 /// <item>A page that doesn't load, or doesn't seem to be the post, counts as not published yet until
 /// <see cref="BlurbOptions.PublishedBy"/> before its deadline (#159).</item>
 /// <item>From the reveal: a missing blurb emails the author once and lines up a backup (<see cref="BackupService"/>); once a
@@ -53,6 +57,7 @@ public sealed partial class BlurbCheckService(
     AdventSchedule schedule,
     BlurbChecker checker,
     BackupService backups,
+    TimeTravel timeTravel,
     EmailComposer composer,
     IOptions<BlurbOptions> options,
     IOptions<BackupOptions> backupOptions,
@@ -80,7 +85,7 @@ public sealed partial class BlurbCheckService(
             .Where(year => (onlyYear is null || year == onlyYear)
                 && BlurbRules.AppliesTo(year)
                 && now >= schedule.GetRevealTime(year, 1) - options.Value.CheckFrom
-                && now < schedule.GetDayEndTime(year, Season.DaysInAdvent))
+                && now < schedule.GetTimeTravelEnd(year))
             .ToList();
 
         var run = BlurbRun.None;
@@ -93,10 +98,13 @@ public sealed partial class BlurbCheckService(
                 .Select(s => new { s.Id, s.Day })
                 .ToListAsync(cancellationToken);
 
+            // Time-travel spots' posts arrive after their day, and are checked from then on (TimeTravel).
+            var late = (await timeTravel.GetSeasonAsync(year, cancellationToken)).Select(s => s.SlotId).ToHashSet();
+
             // One post that fails (a page the reader chokes on, say) doesn't stop the others' checks (#147).
             await EachSpot.RunAsync(
                 db,
-                slots.Where(s => now >= schedule.GetRevealTime(year, s.Day) - options.Value.CheckFrom && now < schedule.GetDayEndTime(year, s.Day)).Select(s => s.Id),
+                slots.Where(s => now >= schedule.GetRevealTime(year, s.Day) - options.Value.CheckFrom && (now < schedule.GetDayEndTime(year, s.Day) || late.Contains(s.Id))).Select(s => s.Id),
                 async slotId => run += await AdvanceAsync(slotId, now, organizer: null, cancellationToken),
                 LogSpotFailed,
                 cancellationToken);
@@ -241,7 +249,17 @@ public sealed partial class BlurbCheckService(
     /// </summary>
     private async Task<BlurbRun> NotifyAsync(BlurbCheck check, Slot slot, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if ((now < schedule.GetRevealTime(slot) && check.BackupRequestedAt is null) || now >= schedule.GetDayEndTime(slot.SeasonYear, slot.Day))
+        if (now < schedule.GetRevealTime(slot) && check.BackupRequestedAt is null)
+        {
+            return BlurbRun.None;
+        }
+
+        // After its day, only a time-travel spot's post (TimeTravel) is worth an email: to the organizers, when it needs their
+        // decision, since nothing else would show it to them. Its author sees how it stands on My spots.
+        var late = now >= schedule.GetDayEndTime(slot.SeasonYear, slot.Day);
+        if (late && !(check.Status is BlurbStatus.NeedsDecision or BlurbStatus.CouldNotCheck
+            && now < schedule.GetTimeTravelEnd(slot.SeasonYear)
+            && await timeTravel.IsTimeTravelAsync(slot.Id, cancellationToken)))
         {
             return BlurbRun.None;
         }
@@ -276,7 +294,7 @@ public sealed partial class BlurbCheckService(
             var before = check.OrganizersEmailedAbout;
             if (await ClaimAsync(check.Id, c => c.Status == status && (c.OrganizersEmailedAbout == null || c.OrganizersEmailedAbout != status), c => c.SetProperty(x => x.OrganizersEmailedAbout, status), cancellationToken))
             {
-                if (await SendAsync(BlurbEmails.NeedsDecision(PostOf(slot), status, check.Detail ?? "", site.Value), Organizers, slot.Id, cancellationToken))
+                if (await SendAsync(BlurbEmails.NeedsDecision(PostOf(slot) with { IsLate = late }, status, check.Detail ?? "", site.Value), Organizers, slot.Id, cancellationToken))
                 {
                     emailed++;
                 }

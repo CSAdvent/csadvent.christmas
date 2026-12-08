@@ -37,12 +37,25 @@
     {
         get
         {
+            var (deadlines, now, hasLink) = (Spot.Deadlines, Schedule.Now, Spot.PostUrl is not null);
+
+            // Filling in a day that's over (TimeTravel): its only deadline is the season's end, and it's announced once it's in.
+            if (Spot.IsTimeTravel)
+            {
+                if (!hasLink)
+                {
+                    yield return new("Add your post's link before", deadlines.SeasonEndsAt, ", when the season ends.");
+                }
+
+                yield return new(ChecksBlurb ? "Announced once its link is in and it has the blurb." : "Announced once its link is in.", null, "");
+                yield break;
+            }
+
             if (Spot.IsDayOver)
             {
                 yield break;
             }
 
-            var (deadlines, now, hasLink) = (Spot.Deadlines, Schedule.Now, Spot.PostUrl is not null);
             if (!hasLink)
             {
                 yield return now < deadlines.AskBackupsFrom
