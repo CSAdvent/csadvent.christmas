@@ -110,8 +110,8 @@
             <h2 class="text-xl font-semibold text-slate-900">Also wrote as</h2>
             <p class="mt-1 text-sm text-slate-600">
                 If they're also an archive author under another name (a middle initial, a nickname, a typo), add those posts to
-                them. Names that share a word with theirs are listed first. Their posts keep the name they were published under;
-                tick the box above and save to put one name on all of them.
+                them. Names that share a word with theirs, or a site with their posts, are listed first. Their posts keep the name
+                they were published under; tick the box above and save to put one name on all of them.
             </p>
             <EditForm Model="Combine" FormName="combine" OnValidSubmit="CombineAsync" class="mt-4 flex flex-wrap items-end gap-3">
                 <DataAnnotationsValidator />
@@ -121,7 +121,7 @@
                         <option value="">Pick a name…</option>
                         @foreach (var other in author.OtherAuthors)
                         {
-                            <option value="@other.Key">@other.Name (@string.Join(", ", other.Seasons.Select(s => s.Year).Distinct()))@(AuthorService.SharesAName(other, author.Names) ? " · suggested" : "")</option>
+                            <option value="@other.Key">@other.Label@(author.LooksLike(other) ? " · suggested" : "")</option>
                         }
                     </InputSelect>
                 </label>

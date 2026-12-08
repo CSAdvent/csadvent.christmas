@@ -67,7 +67,7 @@ public sealed partial class AuthorHistoryTests(AppHostFixture fixture)
         await LinkAsync(organizer, "quinn combine", "quinn-combine");
         var contributorId = await ContributorIdAsync(8403);
         var profile = $"{Page}/{contributorId}";
-        Assert.Matches(@"<option value=""q\. combine"">Q\. Combine \(2024\)[^<]*suggested</option>", await organizer.GetPageAsync(profile));
+        Assert.Matches(@"<option value=""q\. combine"">Q\. Combine \(2024[^)]*\)[^<]*suggested</option>", await organizer.GetPageAsync(profile));
 
         var combined = await organizer.PostFormAsync(profile, "combine", new() { ["Combine.Key"] = "q. combine" });
         Assert.Equal($"{profile}?done=combined", TestBrowser.PathOf(combined.Headers.Location!));
@@ -85,6 +85,41 @@ public sealed partial class AuthorHistoryTests(AppHostFixture fixture)
         var posts = await db.Slots.AsNoTracking().Where(s => s.Id == first || s.Id == second).ToListAsync(CancellationToken);
         Assert.All(posts, post => Assert.Equal((contributorId, "Quinn Combine", "https://example.com/quinn"), (post.ContributorId, post.AuthorName, post.AuthorUrl)));
         Assert.Equal("@quinn@mastodon.social", (await db.Contributors.AsNoTracking().SingleAsync(c => c.Id == contributorId, CancellationToken)).MastodonHandle);
+    }
+
+    [Fact]
+    public async Task OrganizersPutTogetherTwoArchiveAuthorsWithoutAGitHubAccount()
+    {
+        var (first, second) = await RenameArchivePostsAsync(15, "Mara Merge", "M. Merge");
+        string? secondLink;
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            secondLink = await db.Slots.Where(s => s.Id == second).Select(s => s.AuthorUrl).SingleAsync(CancellationToken);
+        }
+
+        using var organizer = await fixture.SignInAsync("organizer", AppHostFixture.OrganizerGitHubId);
+        var page = $"{Page}/unlinked?key=mara%20merge";
+        var before = await organizer.GetPageAsync(page);
+        Assert.Matches(@"<option value=""m\. merge"">M\. Merge \(2024[^)]*\)[^<]*suggested</option>", before);
+        Assert.DoesNotContain(@"<option value=""mara merge"">", before);
+
+        var combined = await organizer.PostFormAsync(page, "combine", new() { ["Combine.Key"] = "m. merge" });
+        Assert.Equal($"{page}&done=combined", TestBrowser.PathOf(combined.Headers.Location!));
+
+        // One author now, under this name, here and on the public author pages; each post keeps its link.
+        await using (var db = await fixture.CreateDbContextAsync())
+        {
+            var posts = await db.Slots.AsNoTracking().Where(s => s.Id == first || s.Id == second).ToListAsync(CancellationToken);
+            Assert.All(posts, post => Assert.Equal(("Mara Merge", (int?)null), (post.AuthorName, post.ContributorId)));
+            Assert.Equal(secondLink, posts.Single(p => p.Id == second).AuthorUrl);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await organizer.GetAsync($"{Page}/unlinked?key=m.%20merge", CancellationToken)).StatusCode);
+        Assert.Contains("2 posts, for C# Advent 2024.", await organizer.GetPageAsync("/authors/name/mara%20merge"));
+
+        // Neither the same author nor one that's gone is put together again.
+        var again = await organizer.PostFormAsync(page, "combine", new() { ["Combine.Key"] = "m. merge" });
+        Assert.Contains("That archive author isn&#x27;t there any more.", await again.Content.ReadAsStringAsync(CancellationToken));
     }
 
     [Fact]

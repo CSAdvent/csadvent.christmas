@@ -10,9 +10,9 @@
 
     <nav class="mb-4 text-sm font-medium"><a href="manage/authors" class="text-advent-700 hover:underline">← All authors</a></nav>
 
-    @if (Done == "renamed")
+    @if (Message is { } message)
     {
-        <p class="mb-6 max-w-3xl rounded-xl bg-green-50 p-4 font-medium text-green-800 ring-1 ring-green-200" role="status">Saved.</p>
+        <p class="mb-6 max-w-3xl rounded-xl bg-green-50 p-4 font-medium text-green-800 ring-1 ring-green-200" role="status">@message</p>
     }
 
     @if (_error is not null)
@@ -64,6 +64,35 @@
         </EditForm>
     </section>
 
+    @* Shown while there's anyone to add, and rendered after a post so a repeat reaches its handler. *@
+    @if (author.OtherAuthors.Count > 0 || _combinePosted)
+    {
+        <section class="mt-12 max-w-2xl">
+            <h2 class="text-xl font-semibold text-slate-900">Also wrote as</h2>
+            <p class="mt-1 text-sm text-slate-600">
+                If another archive author is the same person (a middle initial, a nickname, a name with or without its accents), add
+                their posts to this one. Those posts take the name @author.Name, on the calendar and everywhere else, and keep their
+                own links. Names that share a word with this one, or a site with these posts, are listed first. To keep the other
+                name instead, do this from that author's page.
+            </p>
+            <EditForm Model="Combine" FormName="combine" OnValidSubmit="CombineAsync" class="mt-4 flex flex-wrap items-end gap-3">
+                <DataAnnotationsValidator />
+                <label class="flex flex-col text-sm font-medium text-slate-700">
+                    Archive author
+                    <InputSelect @bind-Value="Combine!.Key" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 font-normal">
+                        <option value="">Pick a name…</option>
+                        @foreach (var other in author.OtherAuthors)
+                        {
+                            <option value="@other.Key">@other.Label@(author.LooksLike(other) ? " · suggested" : "")</option>
+                        }
+                    </InputSelect>
+                </label>
+                <button type="submit" class="rounded-lg bg-white px-4 py-2 font-semibold text-slate-800 ring-1 ring-slate-300 hover:bg-slate-50">Add their posts</button>
+                <ValidationMessage For="() => Combine!.Key" class="w-full text-sm" />
+            </EditForm>
+        </section>
+    }
+
     <section class="mt-12">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
             <h2 class="text-xl font-semibold text-slate-900">Posts</h2>
@@ -106,6 +135,7 @@
 
 @code {
     private AuthorProfile? _author;
+    private bool _combinePosted;
     private string? _error;
 
     [SupplyParameterFromQuery]
@@ -120,8 +150,26 @@
     [SupplyParameterFromForm(FormName = "rename")]
     private CalendarNameForm? Rename { get; set; }
 
+    [SupplyParameterFromForm(FormName = "combine")]
+    private CombineForm? Combine { get; set; }
+
+    private string? Message => Done switch
+    {
+        "renamed" => "Saved.",
+        "combined" => "Added. Those posts are under this name now.",
+        _ => null,
+    };
+
     protected override async Task OnInitializedAsync()
     {
+        // Every form's model exists before the first await (#109).
+        var linkPosted = Link is not null;
+        var renamePosted = Rename is not null;
+        Link ??= new();
+        Rename ??= new();
+        _combinePosted = Combine is not null;
+        Combine ??= new();
+
         _author = string.IsNullOrEmpty(Key) ? null : await Authors.GetUnlinkedAsync(Key);
         if (_author is null)
         {
@@ -130,8 +178,16 @@
         }
 
         // A posted form keeps what was typed; a fresh page starts from what the archive shows.
-        Link ??= new() { Login = _author.SuggestedLogin ?? "" };
-        Rename ??= new() { Name = _author.Name, Link = _author.Links.Count == 1 ? _author.Links[0] : null };
+        if (!linkPosted)
+        {
+            Link.Login = _author.SuggestedLogin ?? "";
+        }
+
+        if (!renamePosted)
+        {
+            Rename.Name = _author.Name;
+            Rename.Link = _author.Links.Count == 1 ? _author.Links[0] : null;
+        }
     }
 
     private static string Summary(AuthorProfile author) =>
@@ -163,5 +219,16 @@
         }
 
         Navigation.NavigateTo($"manage/authors/unlinked?key={Uri.EscapeDataString(key)}&done=renamed");
+    }
+
+    private async Task CombineAsync()
+    {
+        if (!await Authors.MergeAsync(Key!, Combine!.Key))
+        {
+            _error = "That archive author isn't there any more. Someone may have linked or added them already.";
+            return;
+        }
+
+        Navigation.NavigateTo($"manage/authors/unlinked?key={Uri.EscapeDataString(Key!)}&done=combined");
     }
 }

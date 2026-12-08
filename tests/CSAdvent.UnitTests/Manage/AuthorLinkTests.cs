@@ -23,14 +23,6 @@ public sealed class AuthorLinkTests
     public void GitHubProfileLinksSuggestALogin(string? url, string? login) =>
         Assert.Equal(login, AuthorService.SuggestLogin(url));
 
-    [Theory]
-    [InlineData("calvin a. allen", true)]
-    [InlineData("c. allen", true)]
-    [InlineData("matt groves", false)]
-    [InlineData("al bundy", false)]
-    public void ArchiveAuthorsSharingANameAreSuggestedFirst(string key, bool suggested) =>
-        Assert.Equal(suggested, AuthorService.SharesAName(new AuthorRow(null, key, key, null, 1, [], null), ["Calvin Allen"]));
-
     [Fact]
     public async Task FindsAGitHubAccountWithTheAppsCredentials()
     {
